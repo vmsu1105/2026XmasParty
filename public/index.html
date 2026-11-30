@@ -428,7 +428,7 @@
 
       <!-- 統計摘要卡片 -->
       <div class="stats-overview-grid">
-        <div class="metric-card">
+        <div class="metric-card" id="cardRegSummary" style="cursor:pointer;" title="點擊切換查看報名名單">
           <div class="metric-num" id="statTotalReg">0</div>
           <div class="metric-label">組報名同學</div>
         </div>
@@ -436,53 +436,94 @@
           <div class="metric-num" id="statTotalPeople">0</div>
           <div class="metric-label">出席總人數 🔥</div>
         </div>
-        <div class="metric-card">
+        <div class="metric-card" id="cardDonationSummary" style="cursor:pointer;" title="點擊切換查看愛心斗內清單">
           <div class="metric-num" id="statTotalDonations">0</div>
-          <div class="metric-label">筆熱心斗內 🎁</div>
+          <div class="metric-label">筆熱心斗內 🎁 (點擊切換)</div>
         </div>
       </div>
 
-      <!-- 鍋底 & 食材投票分佈 -->
-      <div class="stats-detail-grid">
-        <div class="stat-box">
-          <h3>🍲 最受歡迎鍋底分佈</h3>
-          <div id="statSoupList" class="stat-bar-list">
-            <div class="empty-tip">目前尚無數據</div>
+      <!-- 管理員分頁導覽標籤 -->
+      <div class="admin-tab-nav">
+        <button type="button" class="admin-tab-btn active" id="tabBtnRegistrations">
+          <span>📊</span> 報名名單與戰況統計
+        </button>
+        <button type="button" class="admin-tab-btn" id="tabBtnDonations">
+          <span>🎁</span> 愛心斗內清單 (<span id="adminDonationTabCount">0</span> 筆)
+        </button>
+      </div>
+
+      <!-- 分頁一：報名名單與戰況統計 -->
+      <div class="admin-tab-content active" id="tabContentRegistrations">
+        <div class="stats-detail-grid">
+          <div class="stat-box">
+            <h3>🍲 最受歡迎鍋底分佈</h3>
+            <div id="statSoupList" class="stat-bar-list">
+              <div class="empty-tip">目前尚無數據</div>
+            </div>
+          </div>
+
+          <div class="stat-box">
+            <h3>🥩 大家最想吃的食材</h3>
+            <div id="statIngredientList" class="tag-cloud">
+              <div class="empty-tip">目前尚無數據</div>
+            </div>
+          </div>
+
+          <div class="stat-box full-col warning-box">
+            <h3>🚫 忌口避雷專區（採買請注意！）</h3>
+            <div id="statDislikeList" class="dislike-cloud">
+              <div class="empty-tip">大家都百無禁忌～太棒了！</div>
+            </div>
+          </div>
+
+          <div class="stat-box full-col">
+            <h3>📋 已報名同學清單</h3>
+            <div class="table-responsive">
+              <table class="reg-table" id="regDataTable">
+                <thead>
+                  <tr>
+                    <th>姓名</th>
+                    <th>人數</th>
+                    <th>抵達時間</th>
+                    <th>期望鍋底</th>
+                    <th>想吃食材</th>
+                    <th>忌口</th>
+                    <th>更新時間</th>
+                    <th style="text-align:center;">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="regTableBody">
+                  <tr><td colspan="8" class="empty-cell">載入中...</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
+      </div>
 
-        <div class="stat-box">
-          <h3>🥩 大家最想吃的食材</h3>
-          <div id="statIngredientList" class="tag-cloud">
-            <div class="empty-tip">目前尚無數據</div>
-          </div>
-        </div>
-
-        <div class="stat-box full-col warning-box">
-          <h3>🚫 忌口避雷專區（採買請注意！）</h3>
-          <div id="statDislikeList" class="dislike-cloud">
-            <div class="empty-tip">大家都百無禁忌～太棒了！</div>
-          </div>
-        </div>
-
+      <!-- 分頁二：愛心斗內管理與刪除 -->
+      <div class="admin-tab-content" id="tabContentDonations" style="display:none;">
         <div class="stat-box full-col">
-          <h3>📋 已報名同學清單</h3>
+          <div class="donation-mgr-header">
+            <div>
+              <h3>🎁 全體同學愛心斗內明細</h3>
+              <p class="donation-mgr-sub">管理員專用：可即時審核同學贊助品項，並具備刪除/移除測試資料權限</p>
+            </div>
+            <button type="button" class="btn-refresh-donations" id="refreshAdminDonBtn">🔄 重新整理</button>
+          </div>
           <div class="table-responsive">
-            <table class="reg-table" id="regDataTable">
+            <table class="reg-table" id="donDataTable">
               <thead>
                 <tr>
-                  <th>姓名</th>
-                  <th>人數</th>
-                  <th>抵達時間</th>
-                  <th>期望鍋底</th>
-                  <th>想吃食材</th>
-                  <th>忌口</th>
-                  <th>更新時間</th>
-                  <th style="text-align:center;">操作</th>
+                  <th style="width:120px;">贊助英雄</th>
+                  <th style="width:200px;">斗內品項 / 數量</th>
+                  <th>留言 / 名言</th>
+                  <th style="width:150px;">贊助時間</th>
+                  <th style="text-align:center; width:90px;">操作</th>
                 </tr>
               </thead>
-              <tbody id="regTableBody">
-                <tr><td colspan="6" class="empty-cell">載入中...</td></tr>
+              <tbody id="donTableBody">
+                <tr><td colspan="5" class="empty-cell">載入中...</td></tr>
               </tbody>
             </table>
           </div>

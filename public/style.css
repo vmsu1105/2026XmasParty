@@ -1608,3 +1608,107 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ========================================================
+   主辦人管理後台：頁籤切換與斗內管理專區
+======================================================== */
+.admin-tab-nav {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  border-bottom: 2px solid #EDF2F7;
+  padding-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 30px;
+  border: 2px solid #E2E8F0;
+  background: #F7FAFC;
+  color: #4A5568;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.admin-tab-btn:hover {
+  background: #EDF2F7;
+  border-color: #CBD5E0;
+}
+
+.admin-tab-btn.active {
+  background: linear-gradient(135deg, #1A365D, #2B6CB0);
+  border-color: #2B6CB0;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(43, 108, 176, 0.25);
+}
+
+.admin-tab-content {
+  animation: tabFadeIn 0.25s ease-out;
+}
+
+@keyframes tabFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.donation-mgr-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.donation-mgr-header h3 {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #2D3748;
+  margin: 0;
+}
+
+.donation-mgr-sub {
+  font-size: 0.82rem;
+  color: #718096;
+  margin-top: 2px;
+}
+
+.btn-refresh-donations {
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #2B6CB0;
+  background: #EBF8FF;
+  border: 1px solid #BEE3F8;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-refresh-donations:hover {
+  background: #BEE3F8;
+  color: #2C5282;
+}
+
+.don-item-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  background: #FFF5F5;
+  border: 1px solid #FEB2B2;
+  color: #C53030;
+  font-weight: 800;
+  font-size: 0.88rem;
+  border-radius: 6px;
+}
+
+.don-msg-quote {
+  font-style: italic;
+  color: #4A5568;
+  font-size: 0.85rem;
+}

@@ -201,6 +201,37 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 3-2. POST /api/admin/delete-donation (主辦人專用：刪除斗內紀錄)
+  if (pathname === '/api/admin/delete-donation' && method === 'POST') {
+    const body = await getRequestBody(req);
+    const { authKey, id } = body;
+    const ADMIN_KEYS = ['1', '1226', 'ningning', '8888'];
+
+    if (!ADMIN_KEYS.includes(authKey)) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '權限不足！無刪除授權。' }));
+      return;
+    }
+
+    let donations = readJson(DONATION_FILE, []);
+    const initialLen = donations.length;
+
+    donations = donations.filter(d => {
+      if (id && d.id === id) return false;
+      return true;
+    });
+
+    writeJson(DONATION_FILE, donations);
+
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({
+      status: 'success',
+      message: donations.length < initialLen ? '已成功刪除該筆斗內紀錄！' : '查無該筆紀錄',
+      deletedCount: initialLen - donations.length
+    }));
+    return;
+  }
+
   // 舊 API 相容保留（重定向至公開安全統計）
   if (pathname === '/api/registrations' && method === 'GET') {
     const registrations = readJson(REG_FILE, []);

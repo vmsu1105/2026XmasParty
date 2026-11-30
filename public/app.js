@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initCountdown();
   initDonationDock();
   initModals();
+  initAdminTabs();
   initTagSelectors();
   initCowInteractions();
   loadDonations();
@@ -347,6 +348,51 @@ function closeModal(id) {
 }
 
 /* ========================================================
+   4-2. 管理員分頁切換 (報名名單 vs 愛心斗內)
+======================================================== */
+function initAdminTabs() {
+  const tabBtnReg = document.getElementById('tabBtnRegistrations');
+  const tabBtnDon = document.getElementById('tabBtnDonations');
+  const tabContentReg = document.getElementById('tabContentRegistrations');
+  const tabContentDon = document.getElementById('tabContentDonations');
+
+  const cardReg = document.getElementById('cardRegSummary');
+  const cardDon = document.getElementById('cardDonationSummary');
+  const refreshDonBtn = document.getElementById('refreshAdminDonBtn');
+
+  function switchToReg() {
+    if (tabBtnReg) tabBtnReg.classList.add('active');
+    if (tabBtnDon) tabBtnDon.classList.remove('active');
+    if (tabContentReg) tabContentReg.style.display = 'block';
+    if (tabContentDon) tabContentDon.style.display = 'none';
+    playTone(523.25, 0.05);
+  }
+
+  function switchToDon() {
+    if (tabBtnDon) tabBtnDon.classList.add('active');
+    if (tabBtnReg) tabBtnReg.classList.remove('active');
+    if (tabContentDon) tabContentDon.style.display = 'block';
+    if (tabContentReg) tabContentReg.style.display = 'none';
+    playTone(659.25, 0.05);
+  }
+
+  if (tabBtnReg) tabBtnReg.addEventListener('click', switchToReg);
+  if (tabBtnDon) tabBtnDon.addEventListener('click', switchToDon);
+
+  if (cardReg) cardReg.addEventListener('click', switchToReg);
+  if (cardDon) cardDon.addEventListener('click', switchToDon);
+
+  if (refreshDonBtn) {
+    refreshDonBtn.addEventListener('click', () => {
+      if (typeof currentAdminAuth !== 'undefined' && currentAdminAuth) {
+        loadAdminStats(currentAdminAuth);
+        showToast('已更新斗內清單！', 'success');
+      }
+    });
+  }
+}
+
+/* ========================================================
    5. 標籤選擇器聯動 (鍋底 / 食材 / 忌口)
 ======================================================== */
 function initTagSelectors() {
@@ -465,10 +511,77 @@ async function loadAdminStats(authKey) {
     document.getElementById('statTotalReg').textContent = summary.totalRegistrations || 0;
     document.getElementById('statTotalPeople').textContent = summary.totalPeople || 0;
 
-    // 斗內筆數
+    // 斗內筆數與明細渲染
     const donRes = await fetch('/api/donations');
     const donData = await donRes.json();
-    document.getElementById('statTotalDonations').textContent = (donData.donations || []).length;
+    const donations = donData.donations || [];
+    document.getElementById('statTotalDonations').textContent = donations.length;
+    const adminDonTabCount = document.getElementById('adminDonationTabCount');
+    if (adminDonTabCount) adminDonTabCount.textContent = donations.length;
+
+    // 渲染管理員斗內明細表格
+    const donTableBody = document.getElementById('donTableBody');
+    if (donTableBody) {
+      if (donations.length === 0) {
+        donTableBody.innerHTML = '<tr><td colspan="5" class="empty-cell" style="text-align:center; padding:16px;">目前還沒有同學斗內，快來當第一個贊助英雄！🎁</td></tr>';
+      } else {
+        donTableBody.innerHTML = donations.map(d => `
+          <tr>
+            <td><strong>🐮 ${escapeHtml(d.donor)}</strong></td>
+            <td><span class="don-item-badge">🎁 ${escapeHtml(d.item)}</span></td>
+            <td>${d.message ? `<span class="don-msg-quote">“${escapeHtml(d.message)}”</span>` : '<span style="color:#A0AEC0;">-</span>'}</td>
+            <td><small style="color:#A0AEC0;">${escapeHtml(d.time || '')}</small></td>
+            <td style="text-align:center;">
+              <button type="button" class="btn-delete-reg btn-delete-don" data-id="${d.id}" data-donor="${escapeHtml(d.donor)}" data-item="${escapeHtml(d.item)}" title="主辦人權限：刪除此筆斗內紀錄">
+                🗑️ 刪除
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      // 綁定斗內刪除按鈕事件 (事件委派)
+      if (!donTableBody.dataset.hasDeleteListener) {
+        donTableBody.dataset.hasDeleteListener = 'true';
+        donTableBody.addEventListener('click', async (e) => {
+          const btn = e.target.closest('.btn-delete-don');
+          if (!btn) return;
+
+          const donId = btn.getAttribute('data-id');
+          const donor = btn.getAttribute('data-donor');
+          const item = btn.getAttribute('data-item');
+
+          if (!confirm(`確定要刪除「${donor}」贊助的「${item}」嗎？（刪除後斗內總筆數將即時更新）`)) {
+            return;
+          }
+
+          try {
+            const res = await fetch('/api/admin/delete-donation', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                authKey: currentAdminAuth || '1',
+                id: donId
+              })
+            });
+
+            if (!res.ok) {
+              showToast('刪除失敗，請檢查主辦人金鑰權限', 'error');
+              return;
+            }
+
+            const result = await res.json();
+            showToast(result.message || '已成功刪除該筆斗內紀錄！', 'update');
+            playTone(440, 0.1);
+            // 重新載入主辦人數據與全站斗內榜
+            loadAdminStats(currentAdminAuth || '1');
+            loadDonations();
+          } catch (err) {
+            showToast('連線失敗，請檢查伺服器連線狀態', 'error');
+          }
+        });
+      }
+    }
 
     // 鍋底排行
     const soupList = document.getElementById('statSoupList');
