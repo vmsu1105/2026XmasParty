@@ -556,23 +556,29 @@ async function loadAdminStats(authKey) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              authKey: currentAdminAuth || '1226',
+              authKey: currentAdminAuth || '1',
               id: regId,
               name: regName
             })
           });
-          const result = await res.json();
-          if (res.ok) {
-            showToast(result.message || '已成功刪除該筆資料！', 'update');
-            playTone(440, 0.1);
-            // 重新載入主辦人數據與首頁總人數
-            loadAdminStats(currentAdminAuth || '1226');
-            loadPublicStats();
-          } else {
-            showToast(result.error || '刪除失敗，請檢查權限', 'error');
+
+          if (!res.ok) {
+            if (res.status === 404) {
+              showToast('⚠️ 伺服器程式已更新，請將黑底視窗關閉重新雙擊 start.bat 即可生效！', 'error');
+            } else {
+              showToast('刪除失敗，請檢查主辦人金鑰權限', 'error');
+            }
+            return;
           }
+
+          const result = await res.json();
+          showToast(result.message || '已成功刪除該筆資料！', 'update');
+          playTone(440, 0.1);
+          // 重新載入主辦人數據與首頁總人數
+          loadAdminStats(currentAdminAuth || '1');
+          loadPublicStats();
         } catch (err) {
-          showToast('連線失敗，請確認伺服器運作正常', 'error');
+          showToast('連線失敗，請確認伺服器黑底視窗是否正常運行', 'error');
         }
       });
     }
