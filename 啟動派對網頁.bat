@@ -13,5 +13,5 @@ echo  2. 同名再次報名會「自動覆蓋更新」資料！
 echo  3. 想要關閉伺服器時，直接關閉本視窗即可。
 echo.
 start http://localhost:3000
-node server.js
+node --watch server.js
 pause

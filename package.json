@@ -4,7 +4,7 @@
   "description": "2026 高中同學聖誕火鍋派對活動網頁",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node --watch server.js"
   },
   "keywords": ["hotpot", "christmas", "party", "cows"],
   "author": "牛牛旅行社 🐮✈️"
