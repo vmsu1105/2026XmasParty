@@ -150,7 +150,7 @@ function initDonationDock() {
         donationForm.reset();
         closeModal('donationModal');
         loadDonations();
-        loadStats();
+        loadPublicStats();
         playCheerSound();
       } else {
         showToast(data.error || '送出失敗，請稍後再試', 'error');
