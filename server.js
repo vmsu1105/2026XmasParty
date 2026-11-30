@@ -168,6 +168,39 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 3. POST /api/admin/delete-registration (主辦人專用：刪除報名紀錄)
+  if (pathname === '/api/admin/delete-registration' && method === 'POST') {
+    const body = await getRequestBody(req);
+    const { authKey, id, name } = body;
+    const ADMIN_KEYS = ['1226', 'ningning', '8888'];
+
+    if (!ADMIN_KEYS.includes(authKey)) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '權限不足！無刪除授權。' }));
+      return;
+    }
+
+    let registrations = readJson(REG_FILE, []);
+    const initialLen = registrations.length;
+
+    // 依據 id 或 name 進行精確刪除
+    registrations = registrations.filter(r => {
+      if (id && r.id === id) return false;
+      if (name && r.name.toLowerCase() === name.toLowerCase()) return false;
+      return true;
+    });
+
+    writeJson(REG_FILE, registrations);
+
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({
+      status: 'success',
+      message: registrations.length < initialLen ? '已成功刪除該筆報名紀錄！' : '查無該筆紀錄',
+      deletedCount: initialLen - registrations.length
+    }));
+    return;
+  }
+
   // 舊 API 相容保留（重定向至公開安全統計）
   if (pathname === '/api/registrations' && method === 'GET') {
     const registrations = readJson(REG_FILE, []);

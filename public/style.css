@@ -1483,6 +1483,30 @@ body {
   background: #FFFDF8;
 }
 
+/* 刪除紀錄按鈕 */
+.btn-delete-reg {
+  background: #FFF5F5;
+  color: #E53E3E;
+  border: 1px solid #FEB2B2;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.2s;
+}
+
+.btn-delete-reg:hover {
+  background: #E53E3E;
+  color: #FFF;
+  border-color: #E53E3E;
+  box-shadow: 0 2px 8px rgba(229, 62, 62, 0.35);
+  transform: translateY(-1px);
+}
+
 /* Toast 提示 */
 .toast-container {
   position: fixed;

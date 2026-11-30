@@ -517,7 +517,7 @@ async function loadAdminStats(authKey) {
     // 表格清單
     const tableBody = document.getElementById('regTableBody');
     if (registrations.length === 0) {
-      tableBody.innerHTML = '<tr><td colspan="7" class="empty-cell" style="text-align:center; padding:16px;">目前還沒有同學報名，快當第一個！🐮</td></tr>';
+      tableBody.innerHTML = '<tr><td colspan="8" class="empty-cell" style="text-align:center; padding:16px;">目前還沒有同學報名，快當第一個！🐮</td></tr>';
     } else {
       tableBody.innerHTML = registrations.map(r => `
         <tr>
@@ -528,8 +528,53 @@ async function loadAdminStats(authKey) {
           <td>${escapeHtml(r.ingredients || '-')}</td>
           <td><span style="color:#DD6B20;">${escapeHtml(r.dislikes || '無')}</span></td>
           <td><small style="color:#A0AEC0;">${escapeHtml(r.updatedAt || r.createdAt || '')}</small></td>
+          <td style="text-align:center;">
+            <button type="button" class="btn-delete-reg" data-id="${r.id}" data-name="${escapeHtml(r.name)}" title="主辦人權限：刪除此筆紀錄">
+              🗑️ 刪除
+            </button>
+          </td>
         </tr>
       `).join('');
+    }
+
+    // 綁定刪除按鈕事件 (事件委派)
+    if (!tableBody.dataset.hasDeleteListener) {
+      tableBody.dataset.hasDeleteListener = 'true';
+      tableBody.addEventListener('click', async (e) => {
+        const btn = e.target.closest('.btn-delete-reg');
+        if (!btn) return;
+
+        const regId = btn.getAttribute('data-id');
+        const regName = btn.getAttribute('data-name');
+
+        if (!confirm(`確定要刪除「${regName}」的這筆報名資料嗎？（刪除後人數與食材統計將自動重算）`)) {
+          return;
+        }
+
+        try {
+          const res = await fetch('/api/admin/delete-registration', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              authKey: currentAdminAuth || '1226',
+              id: regId,
+              name: regName
+            })
+          });
+          const result = await res.json();
+          if (res.ok) {
+            showToast(result.message || '已成功刪除該筆資料！', 'update');
+            playTone(440, 0.1);
+            // 重新載入主辦人數據與首頁總人數
+            loadAdminStats(currentAdminAuth || '1226');
+            loadPublicStats();
+          } else {
+            showToast(result.error || '刪除失敗，請檢查權限', 'error');
+          }
+        } catch (err) {
+          showToast('連線失敗，請確認伺服器運作正常', 'error');
+        }
+      });
     }
 
     return true;
