@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎅 聖誕火鍋派對 🍲</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700;900&family=Noto+Sans+TC:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 飄雪畫布背景 -->
+  <canvas id="snowCanvas"></canvas>
+
+  <!-- 右上角斗內榜懸浮按鈕 & 展開視窗 -->
+  <aside class="donation-dock" id="donationDock">
+    <div class="donation-badge" id="openDonationBtn" title="點擊查看同學愛心斗內榜">
+      <span class="badge-icon">🎁</span>
+      <div class="badge-text">
+        <span class="badge-title">愛心斗內榜</span>
+        <span class="badge-subtitle" id="donationCountSummary">載入中...</span>
+      </div>
+      <span class="pulse-dot"></span>
+    </div>
+
+    <!-- 斗內榜展開卡片 -->
+    <div class="donation-panel" id="donationPanel">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <span class="panel-icon">🥩🍺</span>
+          <h3>派對補給站・斗內英雄榜</h3>
+        </div>
+        <button class="close-panel-btn" id="closeDonationBtn">&times;</button>
+      </div>
+      <p class="panel-desc">感謝各位善心金主與大廚贊助！大家一起把胃撐爆～</p>
+      
+      <div class="donation-list" id="donationList">
+        <!-- 動態渲染斗內項目 -->
+      </div>
+
+      <div class="panel-footer">
+        <button class="btn-primary-mini" id="openAddDonationBtn">➕ 我也要斗內好康！</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 頂部宣傳海報與英雄區 -->
+  <header class="hero-section">
+    <div class="hero-banner-container">
+      <div class="poster-card">
+        <img src="images/poster.jpg" alt="聖誕火鍋派對海報" class="poster-img" id="mainPosterImg">
+        <div class="poster-glare"></div>
+      </div>
+      
+      <div class="hero-content">
+        <div class="festive-tag">🎄 牛牛旅行社冬季特企 ❄️</div>
+        <h1 class="main-title">
+          <span class="title-sparkle">✨</span>
+          聖誕火鍋派對
+          <span class="title-sparkle">✨</span>
+        </h1>
+        <p class="subtitle">天冷心不冷！火鍋熱氣騰騰，卡拉OK開唱，今年聖誕一定要合體！</p>
+
+        <!-- 倒數計時卡片 -->
+        <div class="countdown-bar" id="countdownBar">
+          <div class="countdown-title">⏳ 距離開鍋倒數：</div>
+          <div class="timer-boxes">
+            <div class="timer-box"><span id="cdDays">00</span><small>天</small></div>
+            <div class="timer-colon">:</div>
+            <div class="timer-box"><span id="cdHours">00</span><small>時</small></div>
+            <div class="timer-colon">:</div>
+            <div class="timer-box"><span id="cdMinutes">00</span><small>分</small></div>
+            <div class="timer-colon">:</div>
+            <div class="timer-box"><span id="cdSeconds">00</span><small>秒</small></div>
+          </div>
+        </div>
+
+        <!-- 核心行動按鈕 -->
+        <div class="cta-actions">
+          <button class="btn-glow-primary" id="openRegisterModalBtn">
+            <span class="btn-cow">🐮</span>
+            <span class="btn-text">立即報名 / 更新資料</span>
+          </button>
+          
+          <div class="public-people-pill" title="目前已報名的出席總人數">
+            <span class="pill-fire">🔥</span>
+            <span>已報名：<strong id="publicTotalPeople">0</strong> 人</span>
+          </div>
+
+          <button class="btn-glass-lock" id="openAdminLoginBtn" title="主辦人（甯甯）專屬管理後台">
+            <span>🔒 主辦人登入</span>
+          </button>
+        </div>
+
+        <div class="repeat-tip">
+          <span class="info-icon">💡</span> 
+          <span><strong>重複填寫姓名會自動覆蓋更新</strong>，隨時變更人數或想吃的食材都沒問題！</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 行程與地點資訊 -->
+  <main class="main-container">
+    <!-- 行程時間軸卡片 -->
+    <section class="info-card schedule-card">
+      <div class="card-badge">TIMETABLE</div>
+      <h2 class="section-title">📅 當日活動行程</h2>
+      
+      <div class="timeline-grid">
+        <div class="timeline-item">
+          <div class="time-node">14:00</div>
+          <div class="item-card">
+            <div class="item-header">
+              <span class="item-icon">🎤🎲</span>
+              <h3>暖身熱唱 & 桌遊大戰</h3>
+            </div>
+            <p>卡拉OK歡唱飆高音、阿瓦隆、狼人殺、璀璨寶石！先來喝熱飲、吃小點心敘舊暖場！</p>
+            <div class="cow-bubble-tip">「練歌練了三年，這次誰也不准搶我麥克風！哞～」</div>
+          </div>
+        </div>
+
+        <div class="timeline-arrow">➔</div>
+
+        <div class="timeline-item highlight">
+          <div class="time-node hot">18:00</div>
+          <div class="item-card">
+            <div class="item-header">
+              <span class="item-icon">🍲🥩</span>
+              <h3>聖誕火鍋極品盛宴</h3>
+            </div>
+            <p>雙鴛鴦鍋大滾沸！海陸極品肉片、濃郁熱湯、鮮甜時蔬，吃飽喝足交換聖誕祝福！</p>
+            <div class="cow-bubble-tip">「牛五花只要涮八秒！筷子準備好了嗎？！🐮」</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 地點與交通指引 -->
+    <section class="info-card location-card">
+      <div class="card-badge">LOCATION</div>
+      <h2 class="section-title">📍 派對基地座標</h2>
+      <div class="location-details">
+        <div class="loc-text-col">
+          <div class="loc-name">
+            <span class="pin-icon">🚩</span>
+            <strong>新竹市東區「自由曲線」社區</strong>
+            <a href="https://maps.google.com/?q=新竹市東區自由曲線" target="_blank" rel="noopener noreferrer" class="map-link-btn" title="在新分頁開啟 Google 地圖">
+              <span>🗺️ Google Maps 導航</span>
+            </a>
+          </div>
+          <p class="loc-desc">位於新竹市東區自由曲線，交通便捷，歡迎搭乘火車/高鐵轉乘或自行開車前往！</p>
+          <ul class="loc-tips">
+            <li>🚗 <strong>開車/騎車</strong>：周邊設有路邊停車格與停車場。</li>
+            <li>🚌 <strong>大眾運輸</strong>：可搭乘市區公車或計程車直達。</li>
+            <li>🔔 <strong>抵達通報</strong>：到大門警衛室報找「甯甯」即可進入！</li>
+          </ul>
+        </div>
+        <div class="loc-map-preview">
+          <a href="https://maps.google.com/?q=新竹市東區自由曲線" target="_blank" rel="noopener noreferrer" class="map-art-box-link" title="點擊在地圖開啟自由曲線">
+            <div class="map-art-box">
+              <div class="map-pin">🏠</div>
+              <div class="map-label">自由曲線基地</div>
+              <div class="map-sub-label">點擊開啟導航 ↗</div>
+              <div class="map-bg-pattern"></div>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 滿滿牛牛派對互動區 -->
+    <section class="info-card cow-party-card">
+      <div class="card-badge">OUR COWS</div>
+      <h2 class="section-title">🐮 我們的牛牛特遣隊（點擊有彩蛋！）</h2>
+      <p class="cow-section-desc">海報上的可愛牛牛們全員報到！點點他們聽聽心聲～</p>
+      
+      <div class="cow-grid">
+        <!-- 牛牛 1: 菜單評審牛 (海報原版) -->
+        <div class="cow-interactive-box" data-sound="menu">
+          <div class="cow-avatar">
+            <img src="images/cow_menu.png" alt="菜單總監・哞哞" class="cow-real-avatar">
+          </div>
+          <div class="cow-name">菜單總監・哞哞</div>
+          <div class="cow-dialogue">「我正在研究要點麻辣還是酸菜白肉！你快填表單給我意見～」</div>
+        </div>
+
+        <!-- 牛牛 2: 筷子涮肉牛 (海報原版) -->
+        <div class="cow-interactive-box" data-sound="meat">
+          <div class="cow-avatar">
+            <img src="images/cow_meat.png" alt="肉品專家・阿肥" class="cow-real-avatar">
+          </div>
+          <div class="cow-name">肉品專家・阿肥</div>
+          <div class="cow-dialogue">「牛肉只要涮八秒，粉紅色澤入口即化！你愛吃哪種肉肉？」</div>
+        </div>
+
+        <!-- 牛牛 3: 送禮天使牛 (海報原版) -->
+        <div class="cow-interactive-box" data-sound="gift">
+          <div class="cow-avatar">
+            <img src="images/cow_gift.png" alt="送禮天使・小萌牛" class="cow-real-avatar">
+          </div>
+          <div class="cow-name">送禮天使・小萌牛</div>
+          <div class="cow-dialogue">「聖誕禮物盒已經包裝好囉！大家要準備什麼好料來交換？」</div>
+        </div>
+
+        <!-- 牛牛 4: 雪橇快車雙牛組 (海報原版) -->
+        <div class="cow-interactive-box" data-sound="sled">
+          <div class="cow-avatar wide-sled">
+            <img src="images/cow_sled.png" alt="飆雪雙牛・波波 & 妞妞" class="cow-real-avatar sled-avatar">
+          </div>
+          <div class="cow-name">飆雪雙牛・波波 & 妞妞</div>
+          <div class="cow-dialogue">「咻～！衝去吃火鍋的速度比誰都快！12/26 不見不散！」</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 報名 / 更新資料彈窗 (Modal) -->
+  <div class="modal-backdrop" id="registerModal">
+    <div class="modal-card">
+      <button class="modal-close-btn" id="closeRegisterModalBtn">&times;</button>
+      
+      <div class="modal-header">
+        <span class="modal-cow-icon">🍲</span>
+        <div>
+          <h2>火鍋派對報名 / 資料更新</h2>
+          <p class="modal-sub">填寫您的美味清單，讓我們做好最棒的準備！</p>
+        </div>
+      </div>
+
+      <!-- 重複覆蓋醒目提示 -->
+      <div class="notice-callout">
+        <span class="notice-icon">🔄</span>
+        <div class="notice-content">
+          <strong>【覆蓋更新機制】</strong>
+          <p>若先前已報名，只要輸入<strong>相同姓名</strong>再次送出，系統將<strong>自動覆蓋更新</strong>您的偏好與人數，無需擔心重複！</p>
+        </div>
+      </div>
+
+      <form id="registerForm">
+        <!-- 姓名 -->
+        <div class="form-group">
+          <label for="regName">
+            <span class="required">*</span> 姓名 / 綽號 (識別覆蓋的主要依據)
+          </label>
+          <input type="text" id="regName" name="name" required placeholder="例如：阿明、陳小牛、牛魔王" autocomplete="name">
+        </div>
+
+        <!-- 參加人數 -->
+        <div class="form-group">
+          <label for="regCount">
+            <span class="required">*</span> 出席人數
+          </label>
+          <div class="number-stepper">
+            <button type="button" class="step-btn" id="decreaseCountBtn">-</button>
+            <input type="number" id="regCount" name="count" value="1" min="1" max="10" required>
+            <button type="button" class="step-btn" id="increaseCountBtn">+</button>
+            <span class="count-unit">人</span>
+          </div>
+        </div>
+
+        <!-- 預計抵達時間 (14:00 或 18:00) -->
+        <div class="form-group">
+          <label><span class="required">*</span> 預計抵達時間 (配合海報行程)</label>
+          <div class="arrival-time-selector" id="arrivalTimeSelector">
+            <label class="time-radio-card active">
+              <input type="radio" name="arrivalTime" value="14:00" checked>
+              <div class="radio-content">
+                <span class="time-title">🕒 14:00 準時熱唱</span>
+                <span class="time-desc">卡拉OK飆高音 🎤 + 派對桌遊 🎲 + 晚間火鍋 🍲</span>
+              </div>
+            </label>
+            <label class="time-radio-card">
+              <input type="radio" name="arrivalTime" value="18:00">
+              <div class="radio-content">
+                <span class="time-title">🕕 18:00 吃貨開鍋</span>
+                <span class="time-desc">直奔極品火鍋盛宴 🥩🍲 準時大開吃！</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- 期望鍋底 -->
+        <div class="form-group">
+          <label>🍲 期望鍋底 (可多選推薦，點擊標籤快速選取)</label>
+          <div class="tag-selector" id="soupTags">
+            <span class="tag-chip active" data-val="麻辣重慶鍋">🌶️ 麻辣重慶鍋</span>
+            <span class="tag-chip active" data-val="日式昆布柴魚">🐟 日式昆布柴魚</span>
+            <span class="tag-chip" data-val="酸菜白肉鍋">🥬 酸菜白肉鍋</span>
+            <span class="tag-chip" data-val="濃醇香牛奶起司">🧀 濃醇香牛奶起司</span>
+            <span class="tag-chip" data-val="鮮採蕃茄蔬菜">🍅 鮮採蕃茄蔬菜</span>
+            <span class="tag-chip" data-val="養生蒜頭蛤蜊">🧄 養生蒜頭蛤蜊</span>
+          </div>
+          <input type="text" id="regSoup" name="soup" placeholder="選取上方標籤或自行補充輸入" value="麻辣重慶鍋, 日式昆布柴魚">
+        </div>
+
+        <!-- 期望食材 -->
+        <div class="form-group">
+          <label>🥩 期望食材 (點擊標籤即可快速加入清單)</label>
+          <div class="tag-selector" id="ingredientTags">
+            <span class="tag-chip" data-val="頂級牛五花">🥩 頂級牛五花</span>
+            <span class="tag-chip" data-val="脆口松阪豬">🥓 脆口松阪豬</span>
+            <span class="tag-chip" data-val="天使紅蝦">🦐 天使紅蝦</span>
+            <span class="tag-chip" data-val="軟嫩鴨血">🩸 軟嫩鴨血</span>
+            <span class="tag-chip" data-val="大白菜/茼蒿">🥬 大白菜/茼蒿</span>
+            <span class="tag-chip" data-val="生豆皮">🥢 生豆皮</span>
+            <span class="tag-chip" data-val="手工蛋餃/魚餃">🥟 手工餃類</span>
+            <span class="tag-chip" data-val="王子麵/冬粉">🍜 王子麵/冬粉</span>
+          </div>
+          <input type="text" id="regIngredients" name="ingredients" placeholder="例如：安格斯黑牛、生豆皮、娃娃菜、貢丸">
+        </div>
+
+        <!-- 忌口 / 不吃的東西 -->
+        <div class="form-group">
+          <label>🚫 忌口 / 絕對不吃的東西 (廖書逵太長請私訊告知)</label>
+          <div class="tag-selector dislike-tags" id="dislikeTags">
+            <span class="tag-chip dislike" data-val="不吃香菜">🌿 香菜</span>
+            <span class="tag-chip dislike" data-val="不吃芋頭">🥔 芋頭煮湯</span>
+            <span class="tag-chip dislike" data-val="海鮮過敏">🦐 海鮮類</span>
+            <span class="tag-chip dislike" data-val="不吃牛肉">🐮 牛肉</span>
+            <span class="tag-chip dislike" data-val="不吃羊肉">🐑 羊肉</span>
+            <span class="tag-chip dislike" data-val="完全不吃辣">🌶️ 辣味</span>
+            <span class="tag-chip dislike" data-val="不吃內臟">🫀 內臟類</span>
+          </div>
+          <input type="text" id="regDislikes" name="dislikes" placeholder="例如：香菜、芋頭放火鍋、海鮮過敏">
+        </div>
+
+        <!-- 留言備註 -->
+        <div class="form-group">
+          <label for="regComment">💬 給主辦單位「牛牛旅行社」或大家的悄悄話 / 備註</label>
+          <textarea id="regComment" name="comment" rows="2" placeholder="例如：卡拉OK我想先點周杰倫！或幾點會到～"></textarea>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-submit" id="submitRegBtn">
+            <span class="btn-spinner" id="regSpinner"></span>
+            確認送出報名 / 更新資料 🚀
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 新增斗內彈窗 (Modal) -->
+  <div class="modal-backdrop" id="donationModal">
+    <div class="modal-card mini">
+      <button class="modal-close-btn" id="closeAddDonationModalBtn">&times;</button>
+      
+      <div class="modal-header">
+        <span class="modal-cow-icon">🎁</span>
+        <div>
+          <h2>我要愛心斗內！</h2>
+          <p class="modal-sub">感謝英雄！不管是神級肉品、美酒、飲品、甜點通通歡迎！</p>
+        </div>
+      </div>
+
+      <form id="donationForm">
+        <div class="form-group">
+          <label for="donDonor"><span class="required">*</span> 贊助英雄稱呼</label>
+          <input type="text" id="donDonor" name="donor" required placeholder="例如：牛牛善心人士、某某某">
+        </div>
+
+        <div class="form-group">
+          <label for="donItem"><span class="required">*</span> 斗內好康項目 / 數量</label>
+          <input type="text" id="donItem" name="item" required placeholder="例如：金色三麥啤酒一箱、好市多草莓蛋糕、伊比利豬肉片 1kg">
+        </div>
+
+        <div class="form-group">
+          <label for="donMessage">📣 英雄名言 / 想說的話</label>
+          <input type="text" id="donMessage" name="message" placeholder="例如：吃就對了！喝就對了！">
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-submit" id="submitDonBtn">
+            熱血送出斗內 🎉
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 主辦人密碼驗證彈窗 (Admin Login Modal) -->
+  <div class="modal-backdrop" id="adminLoginModal">
+    <div class="modal-card mini admin-vault-card">
+      <button class="modal-close-btn vault-close-btn" id="closeAdminLoginModalBtn">&times;</button>
+      
+      <div class="vault-header">
+        <div class="vault-badge-ring">
+          <span class="vault-key-icon">🗝️</span>
+        </div>
+        <h2>主辦人專屬金鑰庫</h2>
+        <p class="vault-sub">牛牛旅行社・機密管理中樞</p>
+        <div class="vault-tag">👑 甯甯與管理團隊專用</div>
+      </div>
+
+      <form id="adminLoginForm" class="vault-form">
+        <div class="vault-input-box">
+          <label for="adminAuthKey" class="vault-label">通關金鑰 (ACCESS CODE)</label>
+          <div class="vault-input-wrapper">
+            <span class="vault-input-prefix">🔒</span>
+            <input type="password" id="adminAuthKey" required placeholder="請輸入管理密碼" autocomplete="current-password" maxlength="20">
+            <button type="button" class="vault-eye-btn" id="toggleAdminPwdBtn" title="切換顯示密碼">👁️</button>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-vault-unlock">
+            <span>✨</span> 驗證金鑰・解鎖後台 <span>🚀</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 主辦人即時戰況與彙整彈窗 (Stats Modal) -->
+  <div class="modal-backdrop" id="statsModal">
+    <div class="modal-card wide">
+      <button class="modal-close-btn" id="closeStatsModalBtn">&times;</button>
+      
+      <div class="modal-header">
+        <span class="modal-cow-icon">📊</span>
+        <div>
+          <h2>即時戰況 & 菜單彙整統計</h2>
+          <p class="modal-sub">牛牛旅行社後台實時監控面板・採買組的避坑指南！</p>
+        </div>
+      </div>
+
+      <!-- 統計摘要卡片 -->
+      <div class="stats-overview-grid">
+        <div class="metric-card">
+          <div class="metric-num" id="statTotalReg">0</div>
+          <div class="metric-label">組報名同學</div>
+        </div>
+        <div class="metric-card highlight">
+          <div class="metric-num" id="statTotalPeople">0</div>
+          <div class="metric-label">出席總人數 🔥</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-num" id="statTotalDonations">0</div>
+          <div class="metric-label">筆熱心斗內 🎁</div>
+        </div>
+      </div>
+
+      <!-- 鍋底 & 食材投票分佈 -->
+      <div class="stats-detail-grid">
+        <div class="stat-box">
+          <h3>🍲 最受歡迎鍋底分佈</h3>
+          <div id="statSoupList" class="stat-bar-list">
+            <div class="empty-tip">目前尚無數據</div>
+          </div>
+        </div>
+
+        <div class="stat-box">
+          <h3>🥩 大家最想吃的食材</h3>
+          <div id="statIngredientList" class="tag-cloud">
+            <div class="empty-tip">目前尚無數據</div>
+          </div>
+        </div>
+
+        <div class="stat-box full-col warning-box">
+          <h3>🚫 忌口避雷專區（採買請注意！）</h3>
+          <div id="statDislikeList" class="dislike-cloud">
+            <div class="empty-tip">大家都百無禁忌～太棒了！</div>
+          </div>
+        </div>
+
+        <div class="stat-box full-col">
+          <h3>📋 已報名同學清單</h3>
+          <div class="table-responsive">
+            <table class="reg-table" id="regDataTable">
+              <thead>
+                <tr>
+                  <th>姓名</th>
+                  <th>人數</th>
+                  <th>抵達時間</th>
+                  <th>期望鍋底</th>
+                  <th>想吃食材</th>
+                  <th>忌口</th>
+                  <th>更新時間</th>
+                </tr>
+              </thead>
+              <tbody id="regTableBody">
+                <tr><td colspan="6" class="empty-cell">載入中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示訊息 Toast 容器 -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- 頁尾 -->
+  <footer class="footer">
+    <div class="footer-cows">🐮 🐮 🐮 🐮 🐮</div>
+    <p>聖誕火鍋派對・溫馨開鍋</p>
+    <p class="footer-sub">主辦單位：牛牛旅行社 🐮✈️ ｜ 地點：新竹市東區自由曲線</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,320 @@
+// 零外部相依 (Zero Dependencies) 的純 Node.js 原生伺服器
+// 無需 npm install，隨點即用！
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const url = require('url');
+
+const PORT = process.env.PORT || 3000;
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const DATA_DIR = path.join(__dirname, 'data');
+const REG_FILE = path.join(DATA_DIR, 'registrations.json');
+const DONATION_FILE = path.join(DATA_DIR, 'donations.json');
+
+// MIME 類型對照
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon'
+};
+
+// 輔助讀寫 JSON 檔案
+function readJson(filePath, defaultVal = []) {
+  try {
+    if (!fs.existsSync(filePath)) {
+      fs.writeFileSync(filePath, JSON.stringify(defaultVal, null, 2), 'utf-8');
+      return defaultVal;
+    }
+    const data = fs.readFileSync(filePath, 'utf-8');
+    return JSON.parse(data || '[]');
+  } catch (err) {
+    console.error(`Error reading ${filePath}:`, err);
+    return defaultVal;
+  }
+}
+
+function writeJson(filePath, data) {
+  try {
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+    return true;
+  } catch (err) {
+    console.error(`Error writing ${filePath}:`, err);
+    return false;
+  }
+}
+
+// 格式化當前時間 (台北時間)
+function getNowString() {
+  const now = new Date();
+  return now.toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
+}
+
+// 解析 Request Body
+function getRequestBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', chunk => {
+      body += chunk.toString();
+    });
+    req.on('end', () => {
+      try {
+        resolve(body ? JSON.parse(body) : {});
+      } catch (e) {
+        resolve({});
+      }
+    });
+    req.on('error', err => reject(err));
+  });
+}
+
+// 建立 HTTP 伺服器
+const server = http.createServer(async (req, res) => {
+  const parsedUrl = url.parse(req.url, true);
+  const pathname = parsedUrl.pathname;
+  const method = req.method.toUpperCase();
+
+  // 設置通用 CORS 與安全標頭
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (method === 'OPTIONS') {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
+  // --- API 路由處理 ---
+  
+  // 1. GET /api/public-stats (一般同學公開數據：僅顯示總人數，不外洩個人名單)
+  if (pathname === '/api/public-stats' && method === 'GET') {
+    const registrations = readJson(REG_FILE, []);
+    let totalPeople = 0;
+    registrations.forEach(r => {
+      totalPeople += (parseInt(r.count, 10) || 1);
+    });
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({
+      totalRegistrations: registrations.length,
+      totalPeople
+    }));
+    return;
+  }
+
+  // 2. GET /api/admin/registrations (主辦人密碼專區：需要通行密碼)
+  if (pathname === '/api/admin/registrations' && method === 'GET') {
+    const authKey = parsedUrl.query.auth || '';
+    const ADMIN_KEYS = ['1226', 'ningning', '8888'];
+
+    if (!ADMIN_KEYS.includes(authKey)) {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '密碼錯誤！此為牛牛旅行社主辦人（甯甯）專屬後台。' }));
+      return;
+    }
+
+    const registrations = readJson(REG_FILE, []);
+    let totalPeople = 0;
+    const soupStats = {};
+    const ingredientStats = {};
+    const dislikeStats = {};
+
+    registrations.forEach(r => {
+      const count = parseInt(r.count, 10) || 1;
+      totalPeople += count;
+
+      if (r.soup) {
+        const soups = Array.isArray(r.soup) ? r.soup : r.soup.split(/[,，、\s]+/);
+        soups.forEach(s => {
+          const trimmed = s.trim();
+          if (trimmed) soupStats[trimmed] = (soupStats[trimmed] || 0) + 1;
+        });
+      }
+
+      if (r.ingredients) {
+        const ingList = Array.isArray(r.ingredients) ? r.ingredients : r.ingredients.split(/[,，、\s]+/);
+        ingList.forEach(item => {
+          const trimmed = item.trim();
+          if (trimmed) ingredientStats[trimmed] = (ingredientStats[trimmed] || 0) + 1;
+        });
+      }
+
+      if (r.dislikes) {
+        const disList = Array.isArray(r.dislikes) ? r.dislikes : r.dislikes.split(/[,，、\s]+/);
+        disList.forEach(item => {
+          const trimmed = item.trim();
+          if (trimmed) dislikeStats[trimmed] = (dislikeStats[trimmed] || 0) + 1;
+        });
+      }
+    });
+
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({
+      registrations,
+      summary: {
+        totalRegistrations: registrations.length,
+        totalPeople,
+        soupStats,
+        ingredientStats,
+        dislikeStats
+      }
+    }));
+    return;
+  }
+
+  // 舊 API 相容保留（重定向至公開安全統計）
+  if (pathname === '/api/registrations' && method === 'GET') {
+    const registrations = readJson(REG_FILE, []);
+    let totalPeople = 0;
+    registrations.forEach(r => {
+      totalPeople += (parseInt(r.count, 10) || 1);
+    });
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({
+      registrations: [], // 保護名單不回傳
+      summary: {
+        totalRegistrations: registrations.length,
+        totalPeople,
+        soupStats: {},
+        ingredientStats: {},
+        dislikeStats: {}
+      }
+    }));
+    return;
+  }
+
+  // 2. POST /api/register (送出報名 / 重複姓名自動覆蓋)
+  if (pathname === '/api/register' && method === 'POST') {
+    const body = await getRequestBody(req);
+    const { name, count, arrivalTime, soup, ingredients, dislikes, comment } = body;
+
+    if (!name || !name.trim()) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '請填寫姓名或綽號唷！🐮' }));
+      return;
+    }
+
+    const cleanName = name.trim();
+    const cleanCount = Math.max(1, parseInt(count, 10) || 1);
+    const cleanArrival = arrivalTime === '18:00' ? '18:00' : '14:00';
+    const registrations = readJson(REG_FILE, []);
+
+    // 比對是否有相同姓名 (不分大小寫)
+    const existingIndex = registrations.findIndex(
+      r => r.name.toLowerCase() === cleanName.toLowerCase()
+    );
+
+    let isUpdate = false;
+    const now = getNowString();
+
+    const newEntry = {
+      id: existingIndex >= 0 ? registrations[existingIndex].id : 'reg-' + Date.now(),
+      name: cleanName,
+      count: cleanCount,
+      arrivalTime: cleanArrival,
+      soup: soup || '麻辣重慶鍋, 日式昆布柴魚',
+      ingredients: ingredients || '',
+      dislikes: dislikes || '',
+      comment: comment || '',
+      updatedAt: now,
+      createdAt: existingIndex >= 0 ? registrations[existingIndex].createdAt : now
+    };
+
+    if (existingIndex >= 0) {
+      // 覆蓋舊資料
+      registrations[existingIndex] = newEntry;
+      isUpdate = true;
+    } else {
+      // 新增紀錄
+      registrations.push(newEntry);
+    }
+
+    writeJson(REG_FILE, registrations);
+
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({
+      status: 'success',
+      action: isUpdate ? 'updated' : 'created',
+      message: isUpdate
+        ? `【更新成功】已覆蓋更新「${cleanName}」的報名資料！`
+        : `【報名成功】歡迎「${cleanName}」加入聖誕火鍋派對！🐮🍲`,
+      data: newEntry
+    }));
+    return;
+  }
+
+  // 3. GET /api/donations (取得愛心斗內榜清單)
+  if (pathname === '/api/donations' && method === 'GET') {
+    const donations = readJson(DONATION_FILE, []);
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ donations }));
+    return;
+  }
+
+  // 4. POST /api/donations (新增愛心斗內項目)
+  if (pathname === '/api/donations' && method === 'POST') {
+    const body = await getRequestBody(req);
+    const { donor, item, message } = body;
+
+    if (!donor || !item) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: '請填寫贊助人大名與斗內好康項目！' }));
+      return;
+    }
+
+    const donations = readJson(DONATION_FILE, []);
+    const newDonation = {
+      id: 'don-' + Date.now(),
+      donor: donor.trim(),
+      item: item.trim(),
+      message: (message || '').trim(),
+      time: getNowString()
+    };
+
+    donations.unshift(newDonation);
+    writeJson(DONATION_FILE, donations);
+
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({
+      status: 'success',
+      message: `感謝「${donor.trim()}」的熱情斗內！大家有福啦～🎉`,
+      data: newDonation
+    }));
+    return;
+  }
+
+  // --- 靜態檔案伺服器處理 ---
+  let filePath = path.join(PUBLIC_DIR, pathname === '/' ? 'index.html' : pathname);
+
+  // 安全檢查：防止路徑跳脫
+  if (!filePath.startsWith(PUBLIC_DIR)) {
+    res.writeHead(403);
+    res.end('403 Forbidden');
+    return;
+  }
+
+  fs.stat(filePath, (err, stats) => {
+    if (err || !stats.isFile()) {
+      // 找不到檔案回傳 404
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('404 Not Found');
+      return;
+    }
+
+    const ext = path.extname(filePath).toLowerCase();
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+
+    res.writeHead(200, { 'Content-Type': contentType });
+    fs.createReadStream(filePath).pipe(res);
+  });
+});
+
+server.listen(PORT, () => {
+  console.log(`🐮 聖誕火鍋派對伺服器已就緒！http://localhost:${PORT}`);
+});

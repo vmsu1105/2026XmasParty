@@ -1,0 +1,27 @@
+# 系統與編輯器暫存
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+
+# Node.js 依賴 (本專案為零依賴原生架構，但預防未來安裝套件)
+node_modules/
+npm-debug.log*
+
+# 臨時測試用腳本
+test_api.js
+verify_in_process.js
+test_in_memory.js
+test_mask.py
+inspect_cow_heads.py
+check_coords.py
+inspect_pixels.py
+find_horns.py
+measure_meat_hat.py
+measure_features.py
+create_clean_hat.py
+crop_cows.py
+composite_hats.py
+apply_authentic_hats.py
+create_perfect_authentic_poster.py
