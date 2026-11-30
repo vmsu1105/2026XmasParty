@@ -111,7 +111,7 @@ const server = http.createServer(async (req, res) => {
   // 2. GET /api/admin/registrations (主辦人密碼專區：需要通行密碼)
   if (pathname === '/api/admin/registrations' && method === 'GET') {
     const authKey = parsedUrl.query.auth || '';
-    const ADMIN_KEYS = ['1226', 'ningning', '8888'];
+    const ADMIN_KEYS = ['1', '1226', 'ningning', '8888'];
 
     if (!ADMIN_KEYS.includes(authKey)) {
       res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -172,7 +172,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/admin/delete-registration' && method === 'POST') {
     const body = await getRequestBody(req);
     const { authKey, id, name } = body;
-    const ADMIN_KEYS = ['1226', 'ningning', '8888'];
+    const ADMIN_KEYS = ['1', '1226', 'ningning', '8888'];
 
     if (!ADMIN_KEYS.includes(authKey)) {
       res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });

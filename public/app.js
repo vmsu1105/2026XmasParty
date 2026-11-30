@@ -431,7 +431,7 @@ async function loadPublicStats() {
 let currentAdminAuth = '';
 async function loadAdminStats(authKey) {
   const cleanKey = (authKey || '').trim();
-  const VALID_KEYS = ['1226', 'ningning', '8888'];
+  const VALID_KEYS = ['1', '1226', 'ningning', '8888'];
 
   // 前端先驗證密碼是否正確
   if (!VALID_KEYS.includes(cleanKey)) {
