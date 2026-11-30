@@ -285,14 +285,15 @@
         <div class="form-group">
           <label>🍲 期望鍋底 (可多選推薦，點擊標籤快速選取)</label>
           <div class="tag-selector" id="soupTags">
-            <span class="tag-chip active" data-val="麻辣重慶鍋">🌶️ 麻辣重慶鍋</span>
-            <span class="tag-chip active" data-val="日式昆布柴魚">🐟 日式昆布柴魚</span>
+            <span class="tag-chip" data-val="麻辣重慶鍋">🌶️ 麻辣重慶鍋</span>
+            <span class="tag-chip" data-val="日式昆布柴魚">🐟 日式昆布柴魚</span>
             <span class="tag-chip" data-val="酸菜白肉鍋">🥬 酸菜白肉鍋</span>
             <span class="tag-chip" data-val="濃醇香牛奶起司">🧀 濃醇香牛奶起司</span>
             <span class="tag-chip" data-val="鮮採蕃茄蔬菜">🍅 鮮採蕃茄蔬菜</span>
             <span class="tag-chip" data-val="養生蒜頭蛤蜊">🧄 養生蒜頭蛤蜊</span>
+            <span class="tag-chip" data-val="皆可/隨意">🍲 皆可/隨意</span>
           </div>
-          <input type="text" id="regSoup" name="soup" placeholder="選取上方標籤或自行補充輸入" value="麻辣重慶鍋, 日式昆布柴魚">
+          <input type="text" id="regSoup" name="soup" placeholder="選取上方標籤或自行補充輸入（未選則代表無特別偏好）" value="">
         </div>
 
         <!-- 期望食材 -->
@@ -449,6 +450,9 @@
         </button>
         <button type="button" class="admin-tab-btn" id="tabBtnDonations">
           <span>🎁</span> 愛心斗內清單 (<span id="adminDonationTabCount">0</span> 筆)
+        </button>
+        <button type="button" class="admin-tab-btn btn-export-backup" id="btnExportDataBackup" title="將目前的報名與斗內名單完整下載為備份檔" style="margin-left:auto; border-color:#48BB78; color:#22543D; background:#F0FFF4;">
+          <span>📥</span> 一鍵下載資料備份
         </button>
       </div>
 

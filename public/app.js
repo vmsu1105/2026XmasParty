@@ -322,6 +322,8 @@ function initModals() {
         const isUpdate = result.action === 'updated';
         showToast(result.message, isUpdate ? 'update' : 'success');
         playCheerSound();
+        regForm.reset();
+        document.querySelectorAll('#registerModal .tag-chip').forEach(c => c.classList.remove('active'));
         closeModal('registerModal');
         loadPublicStats();
         if (currentAdminAuth) loadAdminStats(currentAdminAuth);
@@ -387,6 +389,46 @@ function initAdminTabs() {
       if (typeof currentAdminAuth !== 'undefined' && currentAdminAuth) {
         loadAdminStats(currentAdminAuth);
         showToast('已更新斗內清單！', 'success');
+      }
+    });
+  }
+
+  // 一鍵下載資料備份
+  const exportBtn = document.getElementById('btnExportDataBackup');
+  if (exportBtn) {
+    exportBtn.addEventListener('click', async () => {
+      try {
+        const auth = currentAdminAuth || '1';
+        const [regRes, donRes] = await Promise.all([
+          fetch(`/api/admin/registrations?auth=${encodeURIComponent(auth)}`),
+          fetch('/api/donations')
+        ]);
+        const regData = await regRes.json();
+        const donData = await donRes.json();
+
+        const backupPayload = {
+          exportedAt: new Date().toISOString(),
+          totalRegistrations: (regData.registrations || []).length,
+          totalDonations: (donData.donations || []).length,
+          registrations: regData.registrations || [],
+          donations: donData.donations || []
+        };
+
+        const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const nowStr = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '_');
+        a.href = url;
+        a.download = `火鍋派對名單備份_${nowStr}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showToast('✅ 備份下載成功！名單已妥善保存', 'success');
+        playCheerSound();
+      } catch (err) {
+        showToast('下載備份失敗，請稍後重試', 'error');
       }
     });
   }

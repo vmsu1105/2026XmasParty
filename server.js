@@ -282,7 +282,7 @@ const server = http.createServer(async (req, res) => {
       name: cleanName,
       count: cleanCount,
       arrivalTime: cleanArrival,
-      soup: soup || '麻辣重慶鍋, 日式昆布柴魚',
+      soup: (typeof soup === 'string') ? soup.trim() : '',
       ingredients: ingredients || '',
       dislikes: dislikes || '',
       comment: comment || '',
