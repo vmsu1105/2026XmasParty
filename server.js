@@ -21,9 +21,16 @@ function normalizeArrivalTime(val) {
   return '14:00';
 }
 
+// 記錄是否已成功從 Google 試算表同步過基準資料 (防呆鎖)
+let hasSyncedFromSheet = false;
+
 // 同步資料至 Google Sheets
 async function syncToGoogleSheet(payload) {
   if (!GOOGLE_SHEET_URL) return;
+  if (!hasSyncedFromSheet) {
+    console.warn('⚠️ 尚未成功從 Google 試算表取得基準資料，已阻止覆蓋寫回以保護遠端名單！');
+    return;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
@@ -67,6 +74,7 @@ async function initSyncFromGoogleSheet() {
       if (Array.isArray(data.donations)) {
         writeJson(DONATION_FILE, data.donations);
       }
+      hasSyncedFromSheet = true;
       console.log(`✅ Google 試算表同步完成！(報名 ${(data.registrations || []).length} 組, 斗內 ${(data.donations || []).length} 筆)`);
     }
   } catch (err) {
@@ -74,6 +82,13 @@ async function initSyncFromGoogleSheet() {
   } finally {
     clearTimeout(timer);
   }
+}
+
+// 寫入前雙重防呆鎖：若先前尚未同步成功，寫入前先強制補拉一次遠端資料
+async function ensureSyncedBeforeWrite() {
+  if (hasSyncedFromSheet) return true;
+  await initSyncFromGoogleSheet();
+  return hasSyncedFromSheet;
 }
 
 // MIME 類型對照
@@ -159,6 +174,9 @@ const server = http.createServer(async (req, res) => {
   // --- API 路由處理 ---
   if (pathname.startsWith('/api/')) {
     await initialSyncPromise;
+    if (method === 'POST') {
+      await ensureSyncedBeforeWrite();
+    }
   }
   
   // 1. GET /api/public-stats (一般同學公開數據：僅顯示總人數，不外洩個人名單)
