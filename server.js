@@ -11,6 +11,71 @@ const DATA_DIR = path.join(__dirname, 'data');
 const REG_FILE = path.join(DATA_DIR, 'registrations.json');
 const DONATION_FILE = path.join(DATA_DIR, 'donations.json');
 
+// Google Sheets 雲端資料庫接口 (支援環境變數覆蓋)
+const GOOGLE_SHEET_URL = process.env.GOOGLE_SHEET_URL || 'https://script.google.com/macros/s/AKfycbz5Izlk0riyhhzW4DFrVnRgfUFR3sFdlfarIHjNxk4nq1iMxJjfKxLlNui0JY8q2kSV/exec';
+
+// 正規化抵達時間 (防止試算表自動轉為 Date 字串)
+function normalizeArrivalTime(val) {
+  const str = String(val || '');
+  if (str.includes('18:00')) return '18:00';
+  return '14:00';
+}
+
+// 同步資料至 Google Sheets
+async function syncToGoogleSheet(payload) {
+  if (!GOOGLE_SHEET_URL) return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(GOOGLE_SHEET_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+    if (!res.ok) {
+      console.error('Google Sheet POST 失敗:', res.status);
+    }
+  } catch (err) {
+    console.error('Google Sheet 同步發生錯誤 (已保留本地快取):', err.message);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// 開機時從 Google Sheets 載入最新資料還原本地快取
+let initialSyncPromise = Promise.resolve();
+async function initSyncFromGoogleSheet() {
+  if (!GOOGLE_SHEET_URL) return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    console.log('☁️ 正在從 Google 試算表同步最新名單與斗內資料...');
+    const res = await fetch(GOOGLE_SHEET_URL, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    if (data && data.status === 'success') {
+      if (Array.isArray(data.registrations)) {
+        const cleanedReg = data.registrations.map(r => ({
+          ...r,
+          count: parseInt(r.count, 10) || 1,
+          arrivalTime: normalizeArrivalTime(r.arrivalTime)
+        }));
+        writeJson(REG_FILE, cleanedReg);
+      }
+      if (Array.isArray(data.donations)) {
+        writeJson(DONATION_FILE, data.donations);
+      }
+      console.log(`✅ Google 試算表同步完成！(報名 ${(data.registrations || []).length} 組, 斗內 ${(data.donations || []).length} 筆)`);
+    }
+  } catch (err) {
+    console.warn('⚠️ 開機無法連線 Google 試算表，暫時使用本地快取檔案:', err.message);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // MIME 類型對照
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -92,6 +157,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   // --- API 路由處理 ---
+  if (pathname.startsWith('/api/')) {
+    await initialSyncPromise;
+  }
   
   // 1. GET /api/public-stats (一般同學公開數據：僅顯示總人數，不外洩個人名單)
   if (pathname === '/api/public-stats' && method === 'GET') {
@@ -191,6 +259,7 @@ const server = http.createServer(async (req, res) => {
     });
 
     writeJson(REG_FILE, registrations);
+    await syncToGoogleSheet({ registrations });
 
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({
@@ -222,6 +291,7 @@ const server = http.createServer(async (req, res) => {
     });
 
     writeJson(DONATION_FILE, donations);
+    await syncToGoogleSheet({ donations });
 
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({
@@ -300,6 +370,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     writeJson(REG_FILE, registrations);
+    await syncToGoogleSheet({ registrations });
 
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({
@@ -343,6 +414,7 @@ const server = http.createServer(async (req, res) => {
 
     donations.unshift(newDonation);
     writeJson(DONATION_FILE, donations);
+    await syncToGoogleSheet({ donations });
 
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({
@@ -381,4 +453,5 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`🐮 聖誕火鍋派對伺服器已就緒！http://localhost:${PORT}`);
+  initialSyncPromise = initSyncFromGoogleSheet();
 });
