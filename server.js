@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const url = require('url');
+const gameEngine = require('./game-engine');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -169,6 +170,70 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(204);
     res.end();
     return;
+  }
+
+  // --- 派對同步劇本殺遊戲專屬路由 (獨立於報名資料庫，極速回應) ---
+  const sendGameJson = (status, data) => {
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(data));
+  };
+
+  if (pathname === '/game' && method === 'GET') {
+    const gameHtml = path.join(PUBLIC_DIR, 'game.html');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    fs.createReadStream(gameHtml).pipe(res);
+    return;
+  }
+
+  if (pathname === '/api/game/state' && method === 'GET') {
+    const playerName = parsedUrl.query.name || '';
+    return sendGameJson(200, gameEngine.getPlayerState(playerName));
+  }
+
+  if (pathname === '/api/game/join' && method === 'POST') {
+    const body = await getRequestBody(req);
+    const result = gameEngine.joinPlayer(body.name);
+    return sendGameJson(result.ok ? 200 : 400, result);
+  }
+
+  if (pathname === '/api/game/action' && method === 'POST') {
+    const body = await getRequestBody(req);
+    const result = gameEngine.submitAction(body.name, body.actionId, body.targetKey, body.code);
+    return sendGameJson(result.ok ? 200 : 400, result);
+  }
+
+  if (pathname === '/api/game/admin/state' && method === 'GET') {
+    const authKey = parsedUrl.query.auth || '';
+    const result = gameEngine.getAdminState(authKey);
+    return sendGameJson(result.ok ? 200 : 401, result);
+  }
+
+  if (pathname === '/api/game/admin/select-story' && method === 'POST') {
+    const body = await getRequestBody(req);
+    const result = gameEngine.selectStory(body.authKey, body.storyId);
+    return sendGameJson(result.ok ? 200 : 400, result);
+  }
+
+  if (pathname === '/api/game/admin/start' && method === 'POST') {
+    const body = await getRequestBody(req);
+    const result = gameEngine.startGame(body.authKey);
+    return sendGameJson(result.ok ? 200 : 400, result);
+  }
+
+  if (pathname === '/api/game/admin/next' && method === 'POST') {
+    const body = await getRequestBody(req);
+    const result = gameEngine.nextRound(body.authKey);
+    return sendGameJson(result.ok ? 200 : 400, result);
+  }
+
+  if (pathname === '/api/game/admin/reset' && method === 'POST') {
+    const body = await getRequestBody(req);
+    const GAME_ADMIN_KEYS = ['1234'];
+    if (!GAME_ADMIN_KEYS.includes(body.authKey)) {
+      return sendGameJson(401, { ok: false, error: '僅限遊戲管理員密碼（1234）可重置房間！' });
+    }
+    gameEngine.resetToLobby(body.storyId || gameEngine.storyId);
+    return sendGameJson(200, { ok: true });
   }
 
   // --- API 路由處理 ---

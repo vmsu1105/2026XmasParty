@@ -1,0 +1,741 @@
+/* ========================================================
+   2026 聖誕火鍋派對 - 同步密室劇本殺 手機優先質感樣式
+======================================================== */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: radial-gradient(circle at top, #1A202C 0%, #0F172A 65%, #090D16 100%);
+  color: #F7FAFC;
+  min-height: 100vh;
+  padding-bottom: 50px;
+}
+
+/* 頂部導覽 */
+.game-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.back-home-btn {
+  color: #90CDF4;
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.topbar-title {
+  font-weight: 900;
+  font-size: 1rem;
+  letter-spacing: 0.5px;
+  color: #FBD38D;
+}
+
+.admin-ctrl-btn {
+  background: linear-gradient(135deg, #D69E2E, #B7791F);
+  color: #1A202C;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.game-container {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.game-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* 大廳故事展示卡 */
+.story-showcase-card {
+  background: linear-gradient(145deg, #1E293B, #2D3748);
+  border: 2px solid rgba(251, 211, 141, 0.35);
+  border-radius: 18px;
+  padding: 22px 18px;
+  text-align: center;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+}
+
+.story-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  background: rgba(251, 211, 141, 0.16);
+  color: #FBD38D;
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.story-emoji {
+  font-size: 2.5rem;
+  margin: 4px 0;
+}
+
+.story-title {
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #FFFFFF;
+  margin-bottom: 10px;
+}
+
+.story-intro {
+  font-size: 0.92rem;
+  line-height: 1.65;
+  color: #CBD5E0;
+  text-align: left;
+  margin-bottom: 14px;
+}
+
+.protagonist-pill {
+  display: inline-block;
+  background: rgba(72, 187, 120, 0.18);
+  border: 1px solid rgba(72, 187, 120, 0.45);
+  color: #9AE6B4;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 0.85rem;
+}
+
+/* 通用卡片 */
+.card-panel {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.card-panel h3 {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #FBD38D;
+  margin-bottom: 12px;
+}
+
+.panel-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.panel-header-row h3 {
+  margin-bottom: 0;
+}
+
+.live-dot {
+  font-size: 0.78rem;
+  color: #68D391;
+  font-weight: 800;
+}
+
+/* 表單與按鈕 */
+.join-form {
+  display: flex;
+  gap: 8px;
+}
+
+.join-form input {
+  flex: 1;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 2px solid #4A5568;
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 1rem;
+  outline: none;
+}
+
+.join-form input:focus {
+  border-color: #FBD38D;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #E53E3E, #C53030);
+  color: #FFFFFF;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+.hint-text {
+  font-size: 0.8rem;
+  color: #A0AEC0;
+  margin-top: 8px;
+}
+
+.joined-banner {
+  background: rgba(47, 133, 90, 0.22);
+  border-color: rgba(72, 187, 120, 0.5);
+  text-align: center;
+}
+
+.waiting-pulse {
+  margin-top: 8px;
+  font-size: 0.88rem;
+  color: #9AE6B4;
+  animation: pulseFade 1.8s infinite;
+}
+
+@keyframes pulseFade {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.player-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.player-chip {
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #2D3748;
+  border: 1px solid #4A5568;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.player-chip.is-me {
+  background: #2B6CB0;
+  border-color: #63B3ED;
+}
+
+.empty-tip {
+  color: #718096;
+  font-size: 0.86rem;
+}
+
+/* 遊戲進行中：回合卡片 */
+.round-header-card {
+  background: linear-gradient(135deg, #2D3748, #1A202C);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.round-pill-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.round-pill {
+  background: #ED8936;
+  color: #1A202C;
+  font-weight: 900;
+  font-size: 0.82rem;
+  padding: 4px 12px;
+  border-radius: 20px;
+}
+
+.lock-status-pill {
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #CBD5E0;
+}
+
+.lock-status-pill.unlocked {
+  background: rgba(72, 187, 120, 0.25);
+  color: #9AE6B4;
+}
+
+.round-header-card h2 {
+  font-size: 1.18rem;
+  color: #FFFFFF;
+  margin-bottom: 8px;
+}
+
+.round-brief {
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: #E2E8F0;
+}
+
+/* 秘密身分卡 */
+.identity-card {
+  border-radius: 16px;
+  padding: 16px;
+  border: 2px solid #4299E1;
+  background: linear-gradient(145deg, rgba(43, 108, 176, 0.35), rgba(26, 32, 44, 0.95));
+}
+
+.identity-card.faction-evil {
+  border-color: #F56565;
+  background: linear-gradient(145deg, rgba(155, 44, 44, 0.42), rgba(26, 32, 44, 0.95));
+}
+
+.identity-card.faction-coop {
+  border-color: #48BB78;
+  background: linear-gradient(145deg, rgba(47, 133, 90, 0.35), rgba(26, 32, 44, 0.95));
+}
+
+.id-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.id-player-name {
+  font-size: 0.86rem;
+  color: #CBD5E0;
+}
+
+.id-defected-tag {
+  background: #D69E2E;
+  color: #1A202C;
+  font-size: 0.75rem;
+  font-weight: 900;
+  padding: 3px 9px;
+  border-radius: 12px;
+}
+
+.id-faction-title {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #FFFFFF;
+  margin-bottom: 6px;
+}
+
+.id-faction-goal {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #E2E8F0;
+}
+
+.id-teammates {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+  font-size: 0.84rem;
+  color: #FEB2B2;
+  font-weight: 700;
+}
+
+/* 專屬秘密情報 */
+.clues-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.clue-bubble {
+  background: rgba(15, 23, 42, 0.85);
+  border-left: 4px solid #FBD38D;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #F7FAFC;
+}
+
+/* 行動選項 */
+.options-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.option-btn {
+  width: 100%;
+  text-align: left;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 2px solid #4A5568;
+  background: #1A202C;
+  color: #FFFFFF;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.2s;
+}
+
+.option-btn:hover {
+  border-color: #90CDF4;
+  transform: translateY(-1px);
+}
+
+.option-btn.is-rare {
+  border-color: #ECC94B;
+  background: linear-gradient(135deg, rgba(183, 121, 31, 0.28), #1A202C);
+  box-shadow: 0 0 14px rgba(236, 201, 75, 0.28);
+}
+
+.opt-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.option-btn.is-rare .opt-title {
+  color: #FAF089;
+}
+
+.opt-desc {
+  font-size: 0.8rem;
+  color: #A0AEC0;
+}
+
+/* 額外目標/密碼輸入區 */
+.action-extra-box {
+  margin-top: 12px;
+  padding: 14px;
+  background: #0F172A;
+  border: 1px solid #4A5568;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.action-extra-box label {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #FBD38D;
+  margin-bottom: 6px;
+}
+
+.game-select, .game-input-code {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 2px solid #4A5568;
+  background: #1E293B;
+  color: #FFFFFF;
+  font-size: 1rem;
+}
+
+.game-input-code {
+  letter-spacing: 6px;
+  font-weight: 900;
+  text-align: center;
+  font-size: 1.3rem;
+}
+
+.extra-btn-row {
+  display: flex;
+  gap: 10px;
+}
+
+.btn-cancel {
+  background: #4A5568;
+  color: #FFFFFF;
+  border: none;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.extra-btn-row .btn-primary {
+  flex: 1;
+}
+
+/* 已行動完成區塊 */
+.acted-done-box {
+  background: rgba(47, 133, 90, 0.2);
+  border: 1px solid #48BB78;
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.acted-title {
+  font-weight: 900;
+  color: #9AE6B4;
+  font-size: 1rem;
+  margin-bottom: 8px;
+}
+
+.acted-feedback {
+  white-space: pre-line;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #FFFFFF;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 10px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.waiting-sub {
+  font-size: 0.82rem;
+  color: #CBD5E0;
+}
+
+/* 公共情報板 & 筆記本 */
+.feed-list, .log-list, .reveal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.feed-item {
+  font-size: 0.86rem;
+  line-height: 1.5;
+  padding: 8px 10px;
+  background: rgba(15, 23, 42, 0.65);
+  border-radius: 8px;
+  border-left: 3px solid #63B3ED;
+}
+
+.log-item {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  white-space: pre-line;
+  padding: 8px 10px;
+  background: rgba(15, 23, 42, 0.5);
+  border-radius: 8px;
+  color: #CBD5E0;
+}
+
+/* 大結局 */
+.ending-hero-card {
+  background: linear-gradient(135deg, #744210, #1A202C);
+  border: 2px solid #F6E05E;
+  border-radius: 18px;
+  padding: 24px 18px;
+  text-align: center;
+}
+
+.ending-crown {
+  font-size: 3rem;
+  margin-bottom: 6px;
+}
+
+.ending-hero-card h2 {
+  font-size: 1.25rem;
+  color: #FAF089;
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+
+.ending-meta {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  color: #E2E8F0;
+}
+
+.reveal-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  background: rgba(15, 23, 42, 0.7);
+  border-radius: 10px;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.reveal-defected {
+  color: #F6E05E;
+  font-weight: 800;
+  font-size: 0.8rem;
+}
+
+/* 主持人控場彈窗 */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-backdrop.show {
+  display: flex;
+}
+
+.modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #1E293B;
+  border: 2px solid #D69E2E;
+  border-radius: 18px;
+  padding: 20px;
+}
+
+.modal-close {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  background: none;
+  border: none;
+  color: #CBD5E0;
+  font-size: 1.8rem;
+  cursor: pointer;
+}
+
+.modal-card h2 {
+  font-size: 1.2rem;
+  color: #FBD38D;
+  margin-bottom: 14px;
+}
+
+.auth-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.auth-row input {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #4A5568;
+  background: #0F172A;
+  color: #FFFFFF;
+}
+
+.admin-block {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.admin-block h4 {
+  font-size: 0.92rem;
+  color: #90CDF4;
+  margin-bottom: 10px;
+}
+
+.admin-stories-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-story-btn {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #4A5568;
+  background: #0F172A;
+  color: #E2E8F0;
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.admin-story-btn.active {
+  border-color: #F6E05E;
+  background: rgba(214, 158, 46, 0.22);
+  color: #FAF089;
+}
+
+.admin-action-btns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.btn-ctrl {
+  padding: 10px 8px;
+  border: none;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  color: #FFFFFF;
+}
+
+.btn-ctrl.start { background: #2F855A; }
+.btn-ctrl.next { background: #2B6CB0; }
+.btn-ctrl.reset { background: #718096; }
+.btn-ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.admin-answer-pill {
+  background: #2D3748;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  color: #FBD38D;
+}
+
+.admin-players-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-player-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  background: #0F172A;
+  border-radius: 8px;
+  font-size: 0.82rem;
+}
+
+/* Toast */
+.toast-box {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #2D3748;
+  color: #FFFFFF;
+  border: 1px solid #FBD38D;
+  padding: 10px 18px;
+  border-radius: 24px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  z-index: 200;
+  display: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+.toast-box.show {
+  display: block;
+}
