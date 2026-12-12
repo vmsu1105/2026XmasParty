@@ -77,8 +77,8 @@ function buildCluedoStory(cfg) {
         focusElement: 'who',
         evilClues: [evilNotice, '🗣️ 聽聽好人排除了哪幾個人，記住剩下的嫌疑人！'],
         actions: [
-          { id: `${id}_r2_inspect`, label: '🔍 秘密查驗一位玩家目前的真實陣營', type: 'inspect', needsTarget: true, desc: '先確認身邊的討論夥伴可不可信！' },
           { id: `${id}_r2_clue`, label: '💬 找 NPC 打聽更多現場動態', type: 'clue', desc: '探查暗處有多少敵人或跳槽動態' },
+          { id: `${id}_r2_shield`, label: '🕊️ 配戴氣味護身符防身', type: 'shield', desc: '本回合保護自身不被看穿' },
           { id: `${id}_r2_none`, label: '🍵 低調觀察大家發言微表情', type: 'none', desc: '不留下任何行動痕跡' }
         ],
         rareActions: []
@@ -90,11 +90,20 @@ function buildCluedoStory(cfg) {
         focusElement: 'when',
         evilClues: [evilNotice, '⚖️ 下一回合就是第 1 次公投處決！快利用假情報或演戲把仇恨引導到好人身上！'],
         actions: [
-          { id: `${id}_r3_inspect`, label: '🔍 查驗一位你覺得講話很可疑的人', type: 'inspect', needsTarget: true, desc: '為下一回合的公投處決蒐集鐵證！' },
-          { id: `${id}_r3_clue`, label: '🔎 搜查角落確認跳槽異象', type: 'clue', desc: '看看全場目前有沒有人秘密跳槽' },
-          { id: `${id}_r3_shield`, label: '🛡️ 開啟氣味護身符防禦查驗', type: 'shield', desc: '本回合保護自身不被看穿' }
+          { id: `${id}_r3_clue`, label: '🔎 搜查角落確認線索與跳槽異象', type: 'clue', desc: '看看全場目前有沒有人秘密跳槽' },
+          { id: `${id}_r3_shield`, label: '🛡️ 開啟氣味護身符防禦', type: 'shield', desc: '本回合保護自身不被看穿' },
+          { id: `${id}_r3_none`, label: '🍵 冷靜觀察大家討論', type: 'none', desc: '聽聽誰的說詞最可疑' }
         ],
         rareActions: [
+          {
+            id: `${id}_r3_rare_inspect`,
+            label: '🔍【超稀有技能】真實之眼・查驗一位玩家的真實陣營',
+            type: 'inspect',
+            allowedFaction: 'any',
+            needsTarget: true,
+            chance: 0.22,
+            desc: '（全場僅極少數人才能刷到的稀有技能，用完即消！）'
+          },
           {
             id: `${id}_r3_defect_e`,
             label: defectToEvilLabel,
@@ -133,9 +142,9 @@ function buildCluedoStory(cfg) {
         focusElement: 'where',
         evilClues: [evilNotice, '💣 本回合依然無法結案，快趁大家剛經歷公投人心惶惶時打探地點線索！'],
         actions: [
-          { id: `${id}_r5_inspect`, label: '🔍 查驗一位在公投時帶風向的人', type: 'inspect', needsTarget: true, desc: '確認他是不是反派在演戲！' },
           { id: `${id}_r5_clue`, label: '🔎 搜查最新全場線索狀態', type: 'clue', desc: '確認目前存活狀況與跳槽次數' },
-          { id: `${id}_r5_shield`, label: '🛡️ 舉起護盾保護自己', type: 'shield', desc: '避免成為被查驗的目標' }
+          { id: `${id}_r5_shield`, label: '🛡️ 舉起護盾保護自己', type: 'shield', desc: '避免成為被查驗的目標' },
+          { id: `${id}_r5_none`, label: '🍵 冷靜整理目前討論結果', type: 'none', desc: '觀察公投後大家態度是否改變' }
         ],
         rareActions: [
           {
@@ -156,11 +165,20 @@ function buildCluedoStory(cfg) {
         focusElement: 'what',
         evilClues: [evilNotice, '💣 下回合就是第 2 次公投！趁這回合再丟一次假情報把犯案動作攪渾！'],
         actions: [
-          { id: `${id}_r6_inspect`, label: '🕵️ 秘密查驗一名玩家的最新立場', type: 'inspect', needsTarget: true, desc: '抓出第 3 或第 5 回合剛跳槽的人！' },
           { id: `${id}_r6_shield`, label: '🕊️ 求取氣味護身符防身', type: 'shield', desc: '防止別人查驗自己' },
+          { id: `${id}_r6_clue`, label: '🔎 搜查現場確認目前潛伏動態', type: 'clue', desc: '掌握場上最新情報' },
           { id: `${id}_r6_none`, label: '🗣️ 專心記下大家口頭報告的四要素拼圖', type: 'none', desc: '整理筆記準備決戰' }
         ],
         rareActions: [
+          {
+            id: `${id}_r6_rare_inspect`,
+            label: '🕵️【超稀有技能】真實之眼・查驗一名玩家的最新立場',
+            type: 'inspect',
+            allowedFaction: 'any',
+            needsTarget: true,
+            chance: 0.22,
+            desc: '（全場僅 1～2 人有機會刷到，可抓出剛跳槽者！）'
+          },
           {
             id: `${id}_r6_toggle`,
             label: defectToggleLabel,
@@ -198,9 +216,9 @@ function buildCluedoStory(cfg) {
         focusElement: 'all',
         evilClues: ['🗡️【最後準備】下回合好人就可以送出四要素拼圖結案了！快觀察誰講出了最接近真相的組合，做好最後干擾！'],
         actions: [
-          { id: `${id}_r8_inspect`, label: '🔍 最後一次查驗！確認身邊誰是真戰友', type: 'inspect', needsTarget: true, desc: '別在最後關頭被跳槽的人誤導！' },
           { id: `${id}_r8_clue`, label: '🔎 搜查現場確認最新殘存敵人數', type: 'clue', desc: '掌握最終人數比例' },
-          { id: `${id}_r8_shield`, label: '🛡️ 開啟最終防禦護盾', type: 'shield', desc: '本回合不受查驗' }
+          { id: `${id}_r8_shield`, label: '🛡️ 開啟防禦護盾防身', type: 'shield', desc: '本回合不受查驗' },
+          { id: `${id}_r8_none`, label: '🗣️ 最後核對四要素真相拼圖', type: 'none', desc: '準備進入最後兩回合決戰！' }
         ],
         rareActions: []
       },
@@ -211,8 +229,8 @@ function buildCluedoStory(cfg) {
         focusElement: 'all',
         evilClues: ['🩸【最後暗殺機會】如果你前幾回合有花 2 回合準備好武器，這回合與下回合都可以發動致命刺殺！'],
         actions: [
-          { id: `${id}_r9_inspect`, label: '🔍 查驗一位玩家的立場以供最終決戰參考', type: 'inspect', needsTarget: true, desc: '確認最後一回合誰值得信任！' },
-          { id: `${id}_r9_shield`, label: '🛡️ 開啟「氣味護身符防禦護盾」防範暗殺', type: 'shield', desc: '若這回合遭到壞人刺殺，護盾將為你擋下致命一擊！' }
+          { id: `${id}_r9_shield`, label: '🛡️ 開啟「氣味護身符防禦護盾」防範暗殺', type: 'shield', desc: '若這回合遭到壞人刺殺，護盾將為你擋下致命一擊！' },
+          { id: `${id}_r9_none`, label: '👀 保持警戒觀察最後一輪發言', type: 'none', desc: '準備進入第 10 回合最終結案！' }
         ],
         rareActions: []
       },

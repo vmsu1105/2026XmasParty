@@ -30,9 +30,11 @@ class GameEngine {
     this.publicFeed = [];
     this.historyLogs = []; // 上帝視角與大結局復盤日誌
     this.defectionCount = 0;
+    this.inspectUsedCount = 0;
     this.roundDefectedFlag = false;
     this.roundPendingFakes = [];
     this.roundPendingKills = [];
+    this.roundPendingInspects = [];
     this.roundVotes = {};
     this.secretCase = null;
     this.winnerFaction = null;
@@ -88,6 +90,7 @@ class GameEngine {
       defected: false,
       eliminated: false,
       weaponStep: 0,
+      inspectCount: 0,
       actedRound: 0,
       shieldedRound: 0,
       voteTarget: null,
@@ -137,9 +140,11 @@ class GameEngine {
     ];
     this.historyLogs = [`開局人數：${playerKeys.length} 人，劇本：《${story.title}》`];
     this.defectionCount = 0;
+    this.inspectUsedCount = 0;
     this.roundDefectedFlag = false;
     this.roundPendingFakes = [];
     this.roundPendingKills = [];
+    this.roundPendingInspects = [];
     this.roundVotes = {};
     this.winnerFaction = null;
     this.winnerSummary = '';
@@ -167,6 +172,7 @@ class GameEngine {
       p.defected = false;
       p.eliminated = false;
       p.weaponStep = 0;
+      p.inspectCount = 0;
       p.actedRound = 0;
       p.shieldedRound = 0;
       p.voteTarget = null;
@@ -233,6 +239,10 @@ class GameEngine {
         return;
       }
       const clues = [];
+      if (p.pendingInspectResult) {
+        clues.push(p.pendingInspectResult);
+        p.pendingInspectResult = '';
+      }
       if (p.faction === 'good') {
         if (goodPool.length > 0) {
           clues.push(goodPool[goodIdx % goodPool.length]);
@@ -254,9 +264,13 @@ class GameEngine {
         chatIdx++;
       }
 
-      // 組合本回合選項：基本選項（僅好人可提交破案拼圖）+ 壞人武器籌備/刺殺 + 稀有選項
+      // 組合本回合選項：基本選項（僅好人可提交破案拼圖、每人限查驗1次）+ 壞人武器籌備/刺殺 + 稀有選項
       const options = (roundCfg.actions || [])
-        .filter(opt => !(opt.type === 'unlock' && p.faction !== 'good'))
+        .filter(opt => {
+          if (opt.type === 'unlock' && p.faction !== 'good') return false;
+          if (opt.type === 'inspect' && (p.inspectCount || 0) >= 1) return false;
+          return true;
+        })
         .map(opt => ({ ...opt, isRare: false }));
 
       // 壞人專屬武器系統：R5~R8 可花 2 回合準備武器；R9~R10 備妥武器後可發動刺殺
@@ -292,6 +306,9 @@ class GameEngine {
         const isDefect = ['defect_to_evil', 'defect_to_good', 'defect_toggle'].includes(rare.type);
         if (isDefect && (p.defected || this.defectionCount >= this.getMaxDefectionsAllowed())) {
           return; // 每人限跳1次，且全場達跳槽上限就不再刷出
+        }
+        if (rare.type === 'inspect' && ((p.inspectCount || 0) >= 1 || this.inspectUsedCount >= this.getMaxInspectsAllowed())) {
+          return; // 全場僅限1~2人可使用稀有查驗，達上限就不再刷出
         }
         const factionOk = rare.allowedFaction === 'any' || rare.allowedFaction === p.faction;
         if (factionOk && Math.random() <= (rare.chance || 0.2)) {
@@ -353,16 +370,16 @@ class GameEngine {
       }
 
       case 'inspect': {
+        if ((player.inspectCount || 0) >= 1 || this.inspectUsedCount >= this.getMaxInspectsAllowed()) {
+          return { ok: false, error: '本局稀有查驗名額已達上限或你已使用過囉！' };
+        }
         const target = this.players[String(targetKey || '').toLowerCase()];
         if (!target) return { ok: false, error: '請選擇要查驗的對象！' };
         if (target.key === player.key) return { ok: false, error: '不用查自己啦！請選其他玩家！' };
-        if (target.shieldedRound === this.round) {
-          feedback = `🛡️ 你試圖查驗「${target.name}」，但他身上散發幼鴿氣味護身符的強光，查驗無效！`;
-        } else {
-          const fInfo = story.factions[target.faction];
-          feedback = `🔍【秘密查驗結果】「${target.name}」目前屬於：${fInfo.emoji} ${fInfo.name}！`;
-          this.historyLogs.push(`[R${this.round}] ${player.name} 查驗了 ${target.name}（結果：${fInfo.name}）`);
-        }
+        player.inspectCount = (player.inspectCount || 0) + 1;
+        this.inspectUsedCount = (this.inspectUsedCount || 0) + 1;
+        this.roundPendingInspects.push({ inspector: player.key, target: target.key });
+        feedback = `🔍 你已鎖定秘密查驗「${target.name}」！為公平防護身符時間差，結果將於本回合結算時送入你的下一回合秘密情報與筆記本！（本局唯一 1 次查驗已消耗）`;
         break;
       }
 
@@ -434,6 +451,13 @@ class GameEngine {
       }
 
       case 'vote': {
+        if (targetKey === '__ABSTAIN__') {
+          player.voteTarget = null;
+          this.roundVotes[player.key] = '__ABSTAIN__';
+          feedback = `🙅 你在本輪公投選擇了「棄票」，不投給任何人！`;
+          this.historyLogs.push(`[R${this.round}] 🙅 ${player.name} 選擇棄票`);
+          break;
+        }
         const target = this.players[String(targetKey || '').toLowerCase()];
         if (!target) return { ok: false, error: '請選擇要投票指認的對象！' };
         if (target.eliminated) return { ok: false, error: '該玩家已經被關進小黑屋了，請改投其他人！' };
@@ -503,6 +527,27 @@ class GameEngine {
       this.roundDefectedFlag = false;
     }
 
+    // 結算本回合查驗結果（與護盾統一對決，徹底消除先按後按手速誤差）
+    if (this.roundPendingInspects && this.roundPendingInspects.length > 0) {
+      this.roundPendingInspects.forEach(({ inspector, target }) => {
+        const inspPlayer = this.players[inspector];
+        const targetPlayer = this.players[target];
+        if (!inspPlayer || !targetPlayer) return;
+        let msg = '';
+        if (targetPlayer.shieldedRound === this.round) {
+          msg = `🛡️【第 ${this.round} 回合查驗結果】你試圖查驗「${targetPlayer.name}」，但他身上的氣味護身符擋住了視線，查驗無效！`;
+          this.historyLogs.push(`[R${this.round}] 🛡️ ${inspPlayer.name} 查驗 ${targetPlayer.name} 被護身符擋下`);
+        } else {
+          const fInfo = story.factions[targetPlayer.faction];
+          msg = `🔍【第 ${this.round} 回合秘密查驗結果】「${targetPlayer.name}」目前屬於：${fInfo.emoji} ${fInfo.name}！`;
+          this.historyLogs.push(`[R${this.round}] 🔍 ${inspPlayer.name} 查驗了 ${targetPlayer.name}（結果：${fInfo.name}）`);
+        }
+        inspPlayer.pendingInspectResult = msg;
+        inspPlayer.personalLog.push(msg);
+      });
+      this.roundPendingInspects = [];
+    }
+
     // 結算本回合致命刺殺（與護盾防禦統一對決，完全公平不拚手速）
     if (this.roundPendingKills && this.roundPendingKills.length > 0) {
       this.roundPendingKills.forEach(({ killer, target }) => {
@@ -539,11 +584,13 @@ class GameEngine {
         }
       });
 
-      if (leaders.length === 1 && this.players[leaders[0]]) {
+      if (leaders.length === 1 && leaders[0] !== '__ABSTAIN__' && this.players[leaders[0]]) {
         const victim = this.players[leaders[0]];
         victim.eliminated = true;
         this.publicFeed.push(`⚖️【第 ${this.round} 回合公投處決】全場以 ${maxV} 票決定將「${victim.name}」關進小黑屋（出局觀戰）！真實身分將於大結局揭曉！`);
         this.historyLogs.push(`[R${this.round}] ⚖️ ${victim.name} 獲得 ${maxV} 票被放逐進小黑屋`);
+      } else if (leaders.includes('__ABSTAIN__')) {
+        this.publicFeed.push(`⚖️【第 ${this.round} 回合公投結果】本輪「棄票」票數最多或平手（${maxV} 票），無人被關進小黑屋！`);
       } else {
         this.publicFeed.push(`⚖️【第 ${this.round} 回合公投結果】最高票平手，本輪無人被關進小黑屋！`);
       }
@@ -637,6 +684,11 @@ class GameEngine {
 
   // 全場最多允許跳槽次數（5人以下最多1次，6人以上最多2次）
   getMaxDefectionsAllowed() {
+    return Object.keys(this.players).length <= 5 ? 1 : 2;
+  }
+
+  // 全場最多允許稀有查驗次數（5人以下最多1人，6人以上最多2人）
+  getMaxInspectsAllowed() {
     return Object.keys(this.players).length <= 5 ? 1 : 2;
   }
 

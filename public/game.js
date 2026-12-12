@@ -182,7 +182,7 @@ function renderGameState(state) {
     const matesBox = document.getElementById('idTeammates');
     if (me.factionKey === 'evil') {
       matesBox.style.display = 'block';
-      matesBox.textContent = '🕵️【孤立潛伏規則】你不知道其他反派隊友是誰！請從討論中聽出同夥，或用「🔍 查驗」主動認親！';
+      matesBox.textContent = '🕵️【孤立潛伏規則】場上可能還潛伏著其他同夥（但你們彼此不知道對方是誰）！請從討論中聽出同伴，或用「🔍 查驗」主動認親！';
     } else {
       matesBox.style.display = 'none';
     }
@@ -294,7 +294,10 @@ function handleOptionClick(opt, playersList) {
     if (opt.needsTarget) {
       targetWrap.style.display = 'block';
       const sel = document.getElementById('targetPlayerSelect');
-      sel.innerHTML = playersList
+      const abstainOpt = opt.type === 'vote'
+        ? '<option value="__ABSTAIN__">🙅 棄票（本輪不投任何人）</option>'
+        : '';
+      sel.innerHTML = abstainOpt + playersList
         .filter(p => p.name !== myName && !p.eliminated)
         .map(p => `<option value="${escapeHtml(p.key)}">${escapeHtml(p.name)}</option>`)
         .join('');
