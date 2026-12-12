@@ -675,7 +675,7 @@ body {
 
 .admin-action-btns {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
 }
 
@@ -692,6 +692,7 @@ body {
 .btn-ctrl.start { background: #2F855A; }
 .btn-ctrl.next { background: #2B6CB0; }
 .btn-ctrl.reset { background: #718096; }
+.btn-ctrl.clear { background: #C53030; }
 .btn-ctrl:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .admin-answer-pill {

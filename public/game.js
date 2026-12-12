@@ -380,6 +380,11 @@ function initAdminModal() {
       adminCommand('/api/game/admin/reset');
     }
   });
+  document.getElementById('btnAdminClearPlayers').addEventListener('click', () => {
+    if (confirm('確定要清空房間內的所有玩家名單並回到大廳嗎？（已進房的玩家將需重新輸入名字加入）')) {
+      adminCommand('/api/game/admin/clear-players');
+    }
+  });
 }
 
 async function loadAdminState() {

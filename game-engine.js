@@ -37,6 +37,14 @@ class GameEngine {
     this.updatedAt = Date.now();
   }
 
+  clearPlayers(authKey) {
+    if (!ADMIN_KEYS.includes(authKey)) {
+      return { ok: false, error: '僅限遊戲管理員密碼可清空玩家！' };
+    }
+    this.resetToLobby(this.storyId);
+    return { ok: true };
+  }
+
   getStory() {
     return STORIES[this.storyId] || STORIES.wagyu_mystery;
   }

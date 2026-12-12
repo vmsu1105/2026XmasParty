@@ -236,6 +236,12 @@ const server = http.createServer(async (req, res) => {
     return sendGameJson(200, { ok: true });
   }
 
+  if (pathname === '/api/game/admin/clear-players' && method === 'POST') {
+    const body = await getRequestBody(req);
+    const result = gameEngine.clearPlayers(body.authKey);
+    return sendGameJson(result.ok ? 200 : 401, result);
+  }
+
   // --- API 路由處理 ---
   if (pathname.startsWith('/api/')) {
     await initialSyncPromise;
