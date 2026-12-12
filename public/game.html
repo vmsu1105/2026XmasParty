@@ -96,9 +96,23 @@
             <label for="targetPlayerSelect">👉 請選擇對象玩家：</label>
             <select id="targetPlayerSelect" class="game-select"></select>
           </div>
-          <div id="codeInputWrap" style="display:none;">
-            <label for="puzzleCodeInput">🔐 請輸入密室密碼（4～6 位數）：</label>
-            <input type="text" id="puzzleCodeInput" class="game-input-code" maxlength="6" inputmode="numeric" placeholder="輸入集齊的數字密碼">
+          <div id="codeInputWrap" style="display:none; display:flex; flex-direction:column; gap:10px;">
+            <div>
+              <label for="guessWho">👤 1. 是誰做的（Who）：</label>
+              <select id="guessWho" class="game-select"></select>
+            </div>
+            <div>
+              <label for="guessWhen">🕒 2. 什麼時候（When）：</label>
+              <select id="guessWhen" class="game-select"></select>
+            </div>
+            <div>
+              <label for="guessWhere">📍 3. 在什麼地方（Where）：</label>
+              <select id="guessWhere" class="game-select"></select>
+            </div>
+            <div>
+              <label for="guessWhat">🎬 4. 做了什麼（What）：</label>
+              <select id="guessWhat" class="game-select"></select>
+            </div>
           </div>
           <div class="extra-btn-row">
             <button type="button" class="btn-cancel" id="cancelExtraBtn">取消重選</button>
@@ -111,6 +125,12 @@
           <div class="acted-title">✅ 你已完成本回合行動！</div>
           <p id="lastActionFeedback" class="acted-feedback"></p>
           <p class="waiting-sub">⏳ 請與現場同學口頭討論推理，等待主持人推進下一回合…</p>
+        </div>
+
+        <!-- 被公投處決進小黑屋提示 -->
+        <div id="eliminatedBanner" class="acted-done-box" style="display:none; border-color:#F56565; background:rgba(155,44,44,0.28);">
+          <div class="acted-title" style="color:#FEB2B2;">👻 你已被公投放逐進小黑屋（觀戰模式）</div>
+          <p class="waiting-sub">你暫時無法進行行動或投票，但仍可觀看下方「全場公共情報板」，靜候最終大結局揭曉！</p>
         </div>
       </div>
 
@@ -133,7 +153,7 @@
         <div class="ending-crown">🏆</div>
         <h2 id="endingWinnerSummary">遊戲結束！</h2>
         <div class="ending-meta">
-          <span>🔑 本局正確密碼：<strong id="endingPuzzleAnswer">----</strong></span>
+          <span>🔑 本局真相：<strong id="endingPuzzleAnswer">----</strong></span>
           <span>⚡ 全場秘密跳槽次數：<strong id="endingDefectionCount">0</strong> 次</span>
         </div>
       </div>
@@ -184,11 +204,14 @@
           </div>
         </div>
 
-        <!-- 上帝視角名單與密碼 -->
+        <!-- 上帝視角名單與密碼 (預設防爆雷) -->
         <div class="admin-block">
           <div class="panel-header-row" style="flex-wrap:wrap; gap:8px;">
-            <h4>👁️ 全員狀態與即時跳槽監控</h4>
-            <span class="admin-answer-pill" id="adminAnswerPill">密碼：<strong id="adminAnswerVal">----</strong></span>
+            <h4>👥 玩家進度 & 狀態監控</h4>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button type="button" id="toggleSpoilerBtn" class="btn-cancel" style="padding:5px 10px; font-size:0.78rem; background:#2B6CB0;">🛡️ 防爆雷：開啟中（點此看劇透）</button>
+              <span class="admin-answer-pill" id="adminAnswerPill" style="display:none;">密碼：<strong id="adminAnswerVal">----</strong></span>
+            </div>
           </div>
           <div id="adminPlayersList" class="admin-players-list"></div>
         </div>

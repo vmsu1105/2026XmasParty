@@ -4,9 +4,11 @@
 
 let myName = localStorage.getItem('xmas_game_player_name') || '';
 let adminAuthKey = '';
+let hideSpoilers = true;
 let lastRenderedSignature = '';
 let pendingOption = null;
 let lastFeedbackText = '';
+let currentCasePools = null;
 
 document.addEventListener('DOMContentLoaded', () => {
   initJoinForm();
@@ -81,7 +83,7 @@ async function syncGameState() {
       document.getElementById('joinedBanner').style.display = 'none';
     }
 
-    const sig = `${state.phase}_${state.updatedAt}_${state.joined}_${state.me ? state.me.actedThisRound : ''}`;
+    const sig = `${state.phase}_${state.updatedAt}_${state.joined}_${state.me ? state.me.actedThisRound : ''}_${state.me ? state.me.eliminated : ''}`;
     if (sig !== lastRenderedSignature) {
       lastRenderedSignature = sig;
       renderGameState(state);
@@ -147,6 +149,7 @@ function renderGameState(state) {
     lobbySec.style.display = 'none';
     playingSec.style.display = 'flex';
     endingSec.style.display = 'none';
+    currentCasePools = state.story.casePools || null;
 
     // 回合進度
     document.getElementById('playingRoundBadge').textContent = `第 ${state.round} / ${state.maxRounds} 回合`;
@@ -177,12 +180,9 @@ function renderGameState(state) {
     document.getElementById('idFactionGoal').textContent = `🎯 你的目標：${me.factionGoal}`;
 
     const matesBox = document.getElementById('idTeammates');
-    if (me.teammates && me.teammates.length > 0) {
+    if (me.factionKey === 'evil') {
       matesBox.style.display = 'block';
-      matesBox.textContent = `🤝 秘密隊友名單：${me.teammates.join('、')}`;
-    } else if (me.factionKey === 'evil') {
-      matesBox.style.display = 'block';
-      matesBox.textContent = '🤝 目前你是本陣營唯一潛伏者（隨時可能有人跳槽加入你！）';
+      matesBox.textContent = '🕵️【孤立潛伏規則】你不知道其他反派隊友是誰！請從討論中聽出同夥，或用「🔍 查驗」主動認親！';
     } else {
       matesBox.style.display = 'none';
     }
@@ -193,14 +193,21 @@ function renderGameState(state) {
       .map(c => `<div class="clue-bubble">${escapeHtml(c)}</div>`)
       .join('');
 
-    // 行動選項 vs 已行動完成
+    // 行動選項 vs 已行動完成 vs 小黑屋觀戰
     const optList = document.getElementById('actionOptionsList');
     const extraBox = document.getElementById('actionExtraBox');
     const doneBox = document.getElementById('actedDoneBox');
+    const elimBox = document.getElementById('eliminatedBanner');
 
-    if (me.actedThisRound) {
+    if (me.eliminated) {
       optList.style.display = 'none';
       extraBox.style.display = 'none';
+      doneBox.style.display = 'none';
+      if (elimBox) elimBox.style.display = 'block';
+    } else if (me.actedThisRound) {
+      optList.style.display = 'none';
+      extraBox.style.display = 'none';
+      if (elimBox) elimBox.style.display = 'none';
       doneBox.style.display = 'block';
       document.getElementById('lastActionFeedback').textContent = lastFeedbackText || '你已完成本回合選擇，請靜待回合結算！';
     } else {
@@ -208,6 +215,7 @@ function renderGameState(state) {
       optList.style.display = 'flex';
       extraBox.style.display = 'none';
       doneBox.style.display = 'none';
+      if (elimBox) elimBox.style.display = 'none';
 
       optList.innerHTML = (me.currentOptions || []).map(opt => `
         <button type="button" class="option-btn ${opt.isRare ? 'is-rare' : ''}" data-opt-id="${escapeHtml(opt.id)}">
@@ -287,7 +295,7 @@ function handleOptionClick(opt, playersList) {
       targetWrap.style.display = 'block';
       const sel = document.getElementById('targetPlayerSelect');
       sel.innerHTML = playersList
-        .filter(p => p.name !== myName)
+        .filter(p => p.name !== myName && !p.eliminated)
         .map(p => `<option value="${escapeHtml(p.key)}">${escapeHtml(p.name)}</option>`)
         .join('');
     } else {
@@ -295,8 +303,17 @@ function handleOptionClick(opt, playersList) {
     }
 
     if (opt.type === 'unlock') {
-      codeWrap.style.display = 'block';
-      document.getElementById('puzzleCodeInput').value = '';
+      codeWrap.style.display = 'flex';
+      const fillSelect = (selId, items) => {
+        const el = document.getElementById(selId);
+        if (el) el.innerHTML = (items || []).map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+      };
+      if (currentCasePools) {
+        fillSelect('guessWho', currentCasePools.who);
+        fillSelect('guessWhen', currentCasePools.when);
+        fillSelect('guessWhere', currentCasePools.where);
+        fillSelect('guessWhat', currentCasePools.what);
+      }
     } else {
       codeWrap.style.display = 'none';
     }
@@ -317,17 +334,22 @@ function initActionExtraBox() {
   document.getElementById('confirmExtraBtn').addEventListener('click', () => {
     if (!pendingOption) return;
     const targetKey = pendingOption.needsTarget ? document.getElementById('targetPlayerSelect').value : '';
-    const code = pendingOption.type === 'unlock' ? document.getElementById('puzzleCodeInput').value.trim() : '';
-    submitPlayerAction(pendingOption.id, targetKey, code);
+    const guess = pendingOption.type === 'unlock' ? {
+      who: document.getElementById('guessWho').value,
+      when: document.getElementById('guessWhen').value,
+      where: document.getElementById('guessWhere').value,
+      what: document.getElementById('guessWhat').value
+    } : null;
+    submitPlayerAction(pendingOption.id, targetKey, guess);
   });
 }
 
-async function submitPlayerAction(actionId, targetKey, code) {
+async function submitPlayerAction(actionId, targetKey, guess) {
   try {
     const res = await fetch('/api/game/action', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: myName, actionId, targetKey, code })
+      body: JSON.stringify({ name: myName, actionId, targetKey, guess })
     });
     const data = await res.json();
     if (res.ok && data.ok) {
@@ -356,6 +378,16 @@ function initAdminModal() {
   document.getElementById('closeAdminModalBtn').addEventListener('click', () => {
     modal.classList.remove('show');
   });
+
+  const toggleSpoilerBtn = document.getElementById('toggleSpoilerBtn');
+  if (toggleSpoilerBtn) {
+    toggleSpoilerBtn.addEventListener('click', () => {
+      hideSpoilers = !hideSpoilers;
+      toggleSpoilerBtn.textContent = hideSpoilers ? '🛡️ 防爆雷：開啟中（點此看劇透）' : '👁️ 劇透已顯示（點此開啟防爆雷）';
+      toggleSpoilerBtn.style.background = hideSpoilers ? '#2B6CB0' : '#9B2C2C';
+      if (adminAuthKey) loadAdminState();
+    });
+  }
 
   document.getElementById('adminAuthForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -395,6 +427,9 @@ async function loadAdminState() {
 
     const phaseMap = { lobby: '大廳等候中', playing: `進行中 (第 ${data.round}/${data.maxRounds} 回合)`, ended: '已結束' };
     document.getElementById('adminPhaseLabel').textContent = phaseMap[data.phase] || data.phase;
+
+    const ansPill = document.getElementById('adminAnswerPill');
+    if (ansPill) ansPill.style.display = hideSpoilers ? 'none' : 'inline-block';
     document.getElementById('adminAnswerVal').textContent = data.puzzleAnswer;
 
     // 按鈕啟用狀態
@@ -415,7 +450,7 @@ async function loadAdminState() {
       });
     });
 
-    // 上帝視角玩家列表
+    // 玩家名單 (預設防爆雷不顯示陣營與跳槽狀態)
     const pList = document.getElementById('adminPlayersList');
     if (data.players.length === 0) {
       pList.innerHTML = '<div class="empty-tip">目前大廳尚無玩家進房</div>';
@@ -424,10 +459,10 @@ async function loadAdminState() {
         <div class="admin-player-row">
           <div>
             <strong>${escapeHtml(p.name)}</strong>
-            <span style="margin-left:6px; color:#A0AEC0;">${escapeHtml(p.currentFaction)}</span>
-            ${p.defected ? '<span style="color:#F6E05E;"> ⚡已跳槽</span>' : ''}
+            ${p.eliminated ? '<span style="color:#FEB2B2; font-size:0.78rem;"> 👻小黑屋</span>' : ''}
+            ${!hideSpoilers ? `<span style="margin-left:6px; color:#A0AEC0;">${escapeHtml(p.currentFaction)}</span>${p.defected ? '<span style="color:#F6E05E;"> ⚡已跳槽</span>' : ''}` : ''}
           </div>
-          <span>${data.phase === 'playing' ? (p.actedThisRound ? '✅ 已行動' : '⏳ 思考中') : '🟢 在線'}</span>
+          <span>${p.eliminated ? '👻 出局' : (data.phase === 'playing' ? (p.actedThisRound ? '✅ 已行動' : '⏳ 思考中') : '🟢 在線')}</span>
         </div>
       `).join('');
     }

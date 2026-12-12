@@ -198,7 +198,7 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/api/game/action' && method === 'POST') {
     const body = await getRequestBody(req);
-    const result = gameEngine.submitAction(body.name, body.actionId, body.targetKey, body.code);
+    const result = gameEngine.submitAction(body.name, body.actionId, body.targetKey, body.guess || body.code);
     return sendGameJson(result.ok ? 200 : 400, result);
   }
 
