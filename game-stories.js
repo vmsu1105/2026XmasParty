@@ -24,17 +24,6 @@ function buildCluedoStory(cfg) {
     ? '🎭【隱藏內鬼絕密提示】其他人以為這是純合作密室！你開局並不知道完整真相拼圖，請演戲假裝一起討論排除線索，並用假情報誤導他們！'
     : `🗡️【${factions.evil.name}密電】為了公平競技，你開局並不知道「誰/何時/何地/做什麼」的完整真相！請邊演戲邊偷聽好人的排除法，趁機放假消息攪局並活過公投！`;
 
-  const discoverRare = extraDiscoverTraitor
-    ? [{
-        id: `${id}_discover_join`,
-        label: '🕵️‍♂️【察覺內鬼存在！】看破真相 ➔ 秘密加入內鬼陣營！',
-        type: 'defect_to_evil',
-        allowedFaction: 'good',
-        chance: 0.22,
-        desc: '你驚覺這根本不是純合作遊戲，居然有內鬼！不如趁現在秘密換邊站？'
-      }]
-    : [];
-
   return {
     id,
     title,
@@ -55,18 +44,19 @@ function buildCluedoStory(cfg) {
         focusElement: 'who',
         evilClues: [evilNotice],
         actions: [
-          { id: `${id}_r1_clue`, label: '🔎 搜查現場尋找排除線索', type: 'clue', desc: '向現場 NPC 打聽線索或目前潛伏人數' },
-          { id: `${id}_r1_shield`, label: '🕊️ 求取「幼鴿氣味護身符」防身', type: 'shield', desc: '本回合免疫任何秘密查驗' }
+          { id: `${id}_r1_clue_a`, label: '🔎 搜查【👤 誰 / 🕒 時間】方向線索', type: 'clue', categories: ['who', 'when'], desc: '調查嫌疑人與案發時間的不在場證明' },
+          { id: `${id}_r1_clue_b`, label: '🔎 搜查【📍 地點 / 🎬 手法】方向線索', type: 'clue', categories: ['where', 'what'], desc: '採證案發現場空間與手法細節' },
+          { id: `${id}_r1_shield`, label: '🕊️ 求取「幼鴿氣味護身符」防身', type: 'shield', desc: '本回合免疫查驗與情報污染' }
         ],
         rareActions: [
           {
-            id: `${id}_r1_fake`,
-            label: '💣【稀有】在公共情報板偷貼假目擊紙條',
-            type: 'plant_fake',
+            id: `${id}_r1_corrupt`,
+            label: '💉【反派專屬】秘密污染一名玩家的搜查情報',
+            type: 'corrupt_clue',
             allowedFaction: 'evil',
-            chance: 0.65,
-            fakeCategory: 'who',
-            desc: '製造錯誤的嫌疑人排除方向！'
+            needsTarget: true,
+            chance: 1.0,
+            desc: '若目標本回合有搜查拿情報且未開盾，將收到假線索誤導！'
           }
         ]
       },
@@ -77,11 +67,29 @@ function buildCluedoStory(cfg) {
         focusElement: 'who',
         evilClues: [evilNotice, '🗣️ 聽聽好人排除了哪幾個人，記住剩下的嫌疑人！'],
         actions: [
-          { id: `${id}_r2_clue`, label: '💬 找 NPC 打聽更多現場動態', type: 'clue', desc: '探查暗處有多少敵人或跳槽動態' },
-          { id: `${id}_r2_shield`, label: '🕊️ 配戴氣味護身符防身', type: 'shield', desc: '本回合保護自身不被看穿' },
-          { id: `${id}_r2_none`, label: '🍵 低調觀察大家發言微表情', type: 'none', desc: '不留下任何行動痕跡' }
+          { id: `${id}_r2_clue_a`, label: '🔎 搜查【👤 誰 / 🕒 時間】方向線索', type: 'clue', categories: ['who', 'when'], desc: '繼續深入追查嫌疑人與作案時間' },
+          { id: `${id}_r2_clue_b`, label: '🔎 搜查【📍 地點 / 🎬 手法】方向線索', type: 'clue', categories: ['where', 'what'], desc: '追查案發地點與作案手段' },
+          { id: `${id}_r2_shield`, label: '🕊️ 配戴氣味護身符防身', type: 'shield', desc: '本回合免疫查驗與情報污染' }
         ],
-        rareActions: []
+        rareActions: [
+          {
+            id: `${id}_r2_corrupt`,
+            label: '💉【反派專屬】秘密污染一名玩家的搜查情報',
+            type: 'corrupt_clue',
+            allowedFaction: 'evil',
+            needsTarget: true,
+            chance: 1.0,
+            desc: '讓目標這回合拿到的線索變成假排除證詞，由他自己報出來誤導大家！'
+          },
+          {
+            id: `${id}_r2_reveal_truth`,
+            label: '📢【超稀有・公開鐵證】鎖定一項正確真相並公布給全場！',
+            type: 'reveal_truth',
+            allowedFaction: 'good',
+            chance: 0.12,
+            desc: '（全場極低機率 12% 出現、限 1 次）直接抽出並公開四要素其中一項 100% 正解！'
+          }
+        ]
       },
       {
         round: 3,
@@ -90,9 +98,9 @@ function buildCluedoStory(cfg) {
         focusElement: 'when',
         evilClues: [evilNotice, '⚖️ 下一回合就是第 1 次公投處決！快利用假情報或演戲把仇恨引導到好人身上！'],
         actions: [
-          { id: `${id}_r3_clue`, label: '🔎 搜查角落確認線索與跳槽異象', type: 'clue', desc: '看看全場目前有沒有人秘密跳槽' },
-          { id: `${id}_r3_shield`, label: '🛡️ 開啟氣味護身符防禦', type: 'shield', desc: '本回合保護自身不被看穿' },
-          { id: `${id}_r3_none`, label: '🍵 冷靜觀察大家討論', type: 'none', desc: '聽聽誰的說詞最可疑' }
+          { id: `${id}_r3_clue_a`, label: '🔎 搜查【👤 誰 / 🕒 時間】方向線索', type: 'clue', categories: ['who', 'when'], desc: '收集人物與時間排除證詞' },
+          { id: `${id}_r3_clue_b`, label: '🔎 搜查【📍 地點 / 🎬 手法】方向線索', type: 'clue', categories: ['where', 'what'], desc: '收集地點與手法排除證詞' },
+          { id: `${id}_r3_shield`, label: '🛡️ 開啟氣味護身符防禦', type: 'shield', desc: '本回合免疫查驗與情報污染' }
         ],
         rareActions: [
           {
@@ -112,15 +120,14 @@ function buildCluedoStory(cfg) {
             chance: 0.16,
             desc: '（超稀有・每人限1次）收到對立陣營秘密招攬，換邊站嗎？'
           },
-          ...discoverRare,
           {
-            id: `${id}_r3_fake`,
-            label: '💣【稀有】散播假時間線誤導大家',
-            type: 'plant_fake',
+            id: `${id}_r3_corrupt`,
+            label: '💉【反派專屬】秘密污染一名玩家的搜查情報',
+            type: 'corrupt_clue',
             allowedFaction: 'evil',
-            chance: 0.65,
-            fakeCategory: 'when',
-            desc: '在公投前製造時間軸混亂！'
+            needsTarget: true,
+            chance: 1.0,
+            desc: '在第一次公投前偷偷替換目標的搜查線索！'
           }
         ]
       },
@@ -142,9 +149,9 @@ function buildCluedoStory(cfg) {
         focusElement: 'where',
         evilClues: [evilNotice, '💣 本回合依然無法結案，快趁大家剛經歷公投人心惶惶時打探地點線索！'],
         actions: [
-          { id: `${id}_r5_clue`, label: '🔎 搜查最新全場線索狀態', type: 'clue', desc: '確認目前存活狀況與跳槽次數' },
-          { id: `${id}_r5_shield`, label: '🛡️ 舉起護盾保護自己', type: 'shield', desc: '避免成為被查驗的目標' },
-          { id: `${id}_r5_none`, label: '🍵 冷靜整理目前討論結果', type: 'none', desc: '觀察公投後大家態度是否改變' }
+          { id: `${id}_r5_clue_a`, label: '🔎 搜查【👤 誰 / 🕒 時間】方向線索', type: 'clue', categories: ['who', 'when'], desc: '追查未齊全的人物或時間線索' },
+          { id: `${id}_r5_clue_b`, label: '🔎 搜查【📍 地點 / 🎬 手法】方向線索', type: 'clue', categories: ['where', 'what'], desc: '追查案發地點與犯案經過線索' },
+          { id: `${id}_r5_shield`, label: '🛡️ 舉起護盾保護自己', type: 'shield', desc: '本回合免疫查驗與情報污染' }
         ],
         rareActions: [
           {
@@ -155,7 +162,23 @@ function buildCluedoStory(cfg) {
             chance: 0.16,
             desc: '（超稀有・每人限1次）良心發現，決定秘密洗白幫好人破案！'
           },
-          ...discoverRare
+          {
+            id: `${id}_r5_corrupt`,
+            label: '💉【反派專屬】秘密污染一名玩家的搜查情報',
+            type: 'corrupt_clue',
+            allowedFaction: 'evil',
+            needsTarget: true,
+            chance: 1.0,
+            desc: '讓目標拿到假線索誤導大家！（亦可選擇改拿武器）'
+          },
+          {
+            id: `${id}_r5_reveal_truth`,
+            label: '📢【超稀有・公開鐵證】鎖定一項正確真相並公布給全場！',
+            type: 'reveal_truth',
+            allowedFaction: 'good',
+            chance: 0.12,
+            desc: '（全場極低機率 12% 出現、限 1 次）直接抽出並公開四要素其中一項 100% 正解！'
+          }
         ]
       },
       {
@@ -165,9 +188,9 @@ function buildCluedoStory(cfg) {
         focusElement: 'what',
         evilClues: [evilNotice, '💣 下回合就是第 2 次公投！趁這回合再丟一次假情報把犯案動作攪渾！'],
         actions: [
-          { id: `${id}_r6_shield`, label: '🕊️ 求取氣味護身符防身', type: 'shield', desc: '防止別人查驗自己' },
-          { id: `${id}_r6_clue`, label: '🔎 搜查現場確認目前潛伏動態', type: 'clue', desc: '掌握場上最新情報' },
-          { id: `${id}_r6_none`, label: '🗣️ 專心記下大家口頭報告的四要素拼圖', type: 'none', desc: '整理筆記準備決戰' }
+          { id: `${id}_r6_clue_a`, label: '🔎 搜查【👤 誰 / 🕒 時間】方向線索', type: 'clue', categories: ['who', 'when'], desc: '補齊人物或時間排除線索' },
+          { id: `${id}_r6_clue_b`, label: '🔎 搜查【📍 地點 / 🎬 手法】方向線索', type: 'clue', categories: ['where', 'what'], desc: '補齊地點或手法排除線索' },
+          { id: `${id}_r6_shield`, label: '🕊️ 求取氣味護身符防身', type: 'shield', desc: '防止別人查驗或污染自己' }
         ],
         rareActions: [
           {
@@ -188,13 +211,13 @@ function buildCluedoStory(cfg) {
             desc: '（最後跳槽機會・每人限1次）看準局勢悄悄換邊站！'
           },
           {
-            id: `${id}_r6_fake`,
-            label: '💣【稀有】散播假的「犯案手法」混淆討論',
-            type: 'plant_fake',
+            id: `${id}_r6_corrupt`,
+            label: '💉【反派專屬】秘密污染一名玩家的搜查情報',
+            type: 'corrupt_clue',
             allowedFaction: 'evil',
-            chance: 0.65,
-            fakeCategory: 'what',
-            desc: '誤導好人拼錯最後一個項目！'
+            needsTarget: true,
+            chance: 1.0,
+            desc: '在第二次公投前干擾好人手上的線索！'
           }
         ]
       },
@@ -216,11 +239,29 @@ function buildCluedoStory(cfg) {
         focusElement: 'all',
         evilClues: ['🗡️【最後準備】下回合好人就可以送出四要素拼圖結案了！快觀察誰講出了最接近真相的組合，做好最後干擾！'],
         actions: [
-          { id: `${id}_r8_clue`, label: '🔎 搜查現場確認最新殘存敵人數', type: 'clue', desc: '掌握最終人數比例' },
-          { id: `${id}_r8_shield`, label: '🛡️ 開啟防禦護盾防身', type: 'shield', desc: '本回合不受查驗' },
-          { id: `${id}_r8_none`, label: '🗣️ 最後核對四要素真相拼圖', type: 'none', desc: '準備進入最後兩回合決戰！' }
+          { id: `${id}_r8_clue_a`, label: '🔎 最後搜查【👤 誰 / 🕒 時間】線索', type: 'clue', categories: ['who', 'when'], desc: '做最後人物與時間確認' },
+          { id: `${id}_r8_clue_b`, label: '🔎 最後搜查【📍 地點 / 🎬 手法】線索', type: 'clue', categories: ['where', 'what'], desc: '做最後地點與手法確認' },
+          { id: `${id}_r8_shield`, label: '🛡️ 開啟防禦護盾防身', type: 'shield', desc: '本回合免疫查驗與情報污染' }
         ],
-        rareActions: []
+        rareActions: [
+          {
+            id: `${id}_r8_corrupt`,
+            label: '💉【反派專屬】秘密污染一名玩家的最後搜查情報',
+            type: 'corrupt_clue',
+            allowedFaction: 'evil',
+            needsTarget: true,
+            chance: 1.0,
+            desc: '讓他在最後一刻拿到假情報，在 R10 選錯拼圖！'
+          },
+          {
+            id: `${id}_r8_group_corrupt`,
+            label: '🌫️【反派終極干擾】群體認知污染！（隨機干擾 2 位搜查者）',
+            type: 'group_corrupt',
+            allowedFaction: 'evil',
+            chance: 1.0,
+            desc: '在 R10 最終結案前，隨機讓 2 位沒開盾搜查的好人拿到 50% 真/假干擾線索！'
+          }
+        ]
       },
       {
         round: 9,
@@ -230,19 +271,19 @@ function buildCluedoStory(cfg) {
         evilClues: ['🩸【最後暗殺機會】如果你前幾回合有花 2 回合準備好武器，這回合與下回合都可以發動致命刺殺！'],
         actions: [
           { id: `${id}_r9_shield`, label: '🛡️ 開啟「氣味護身符防禦護盾」防範暗殺', type: 'shield', desc: '若這回合遭到壞人刺殺，護盾將為你擋下致命一擊！' },
-          { id: `${id}_r9_none`, label: '👀 保持警戒觀察最後一輪發言', type: 'none', desc: '準備進入第 10 回合最終結案！' }
+          { id: `${id}_r9_emergency_clue`, label: '🔎【冒死抉擇】最後緊急搜查！（放棄開盾拿最後線索）', type: 'clue', categories: ['who', 'when', 'where', 'what'], desc: '可補拿 1 條線索，但本回合沒有護盾保護，小心被壞人刺殺！' }
         ],
         rareActions: []
       },
       {
         round: 10,
-        title: '第 10 回合：🏆 阿瓦隆式終極決戰・唯一結案機會！',
-        publicBrief: '最終回合來臨！「我愛阿秋霸」正式開啟結案報告：這是唯一一次提交【誰 + 什麼時候 + 在什麼地方 + 做什麼】四要素真相的機會，同時進行終極公投與刺殺！',
+        title: '第 10 回合：🏆 阿瓦隆式終極決戰・唯一拼圖結案！',
+        publicBrief: '最終回合來臨！「我愛阿秋霸」正式開啟結案報告：好人請提交【誰 + 什麼時候 + 在什麼地方 + 做什麼】完整四要素真相（拼對即獲勝！）；若壞人備有武器，這也是最後刺殺機會！',
         focusElement: 'all',
-        evilClues: ['🗡️【終極一戰】用最後的刺殺或集中公投票數，阻止好人在這回合獲勝！'],
+        evilClues: ['🗡️【終極一戰】若已備妥武器請發動致命刺殺嘗試人數反超；若好人這回合沒能拼對完整真相，就是你們的勝利！'],
         actions: [
           { id: `${id}_r10_unlock`, label: '🧩 提交最終「案件真相四要素」結案（唯一機會！）', type: 'unlock', desc: '最後一回合拼對四項真相，帶領好人贏得最終勝利！' },
-          { id: `${id}_r10_vote`, label: '⚖️ 終極公投指認最後叛徒', type: 'vote', needsTarget: true, desc: '投出你最懷疑的反派成員！' }
+          { id: `${id}_r10_shield`, label: '🛡️ 潛伏警戒等待最終結算', type: 'shield', desc: '穩住陣腳，靜候這場博弈的最後真相揭曉！' }
         ],
         rareActions: []
       }

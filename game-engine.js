@@ -5,6 +5,13 @@ const { NPCS, STORIES } = require('./game-stories');
 
 const ADMIN_KEYS = ['1234'];
 
+const WORLD_EVENTS = [
+  { id: 'classic', name: '👑 經典標準局', desc: '標準平衡規則，考驗最純粹的邏輯推理與演技！' },
+  { id: 'double_defect', name: '🎭 暗影狂歡夜', desc: '本局全場最大跳槽名額額外 +1，隨時提防身邊戰友倒戈！' },
+  { id: 'extra_inspect', name: '🔍 真實之眼覺醒夜', desc: '本局全場稀有查驗名額額外 +1，更多真相可能被看穿！' },
+  { id: 'tipsy_night', name: '🍶 鹿厚厚微醺之夜', desc: '鹿厚厚喝醉了，大家討論線索時請特別留意細節！' }
+];
+
 function shuffleArray(arr) {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -35,7 +42,12 @@ class GameEngine {
     this.roundPendingFakes = [];
     this.roundPendingKills = [];
     this.roundPendingInspects = [];
+    this.roundPendingClues = [];
+    this.roundPendingCorruptions = {};
+    this.roundGroupCorruptCount = 0;
     this.roundVotes = {};
+    this.revealedTruthKeys = [];
+    this.worldEvent = WORLD_EVENTS[0];
     this.secretCase = null;
     this.winnerFaction = null;
     this.winnerSummary = '';
@@ -89,6 +101,7 @@ class GameEngine {
       faction: 'good',
       defected: false,
       eliminated: false,
+      ghostVoteUsed: false,
       weaponStep: 0,
       inspectCount: 0,
       actedRound: 0,
@@ -145,9 +158,17 @@ class GameEngine {
     this.roundPendingFakes = [];
     this.roundPendingKills = [];
     this.roundPendingInspects = [];
+    this.roundPendingClues = [];
+    this.roundPendingCorruptions = {};
+    this.roundGroupCorruptCount = 0;
     this.roundVotes = {};
+    this.revealedTruthKeys = [];
     this.winnerFaction = null;
     this.winnerSummary = '';
+
+    // 隨機抽取本局世界事件，讓每場體驗更多元
+    this.worldEvent = WORLD_EVENTS[Math.floor(Math.random() * WORLD_EVENTS.length)];
+    this.publicFeed.push(`🎲【本局隨機規則：${this.worldEvent.name}】${this.worldEvent.desc}`);
 
     // 動態隨機抽出本局案件真相四要素 (每場答案完全不同)
     const pools = story.casePools || { who: ['神祕客'], when: ['午夜'], where: ['大廳'], what: ['犯案'] };
@@ -171,6 +192,7 @@ class GameEngine {
       p.faction = faction;
       p.defected = false;
       p.eliminated = false;
+      p.ghostVoteUsed = false;
       p.weaponStep = 0;
       p.inspectCount = 0;
       p.actedRound = 0;
@@ -184,58 +206,72 @@ class GameEngine {
     return { ok: true };
   }
 
-  // 依當前回合焦點，動態產生分散式「排除法線索」讓玩家聊天核對
-  buildDynamicCluesForRound(story, focusElement) {
-    if (!this.secretCase || !story.casePools) return [];
+  // 依指定維度為單一玩家產生 1 條真實或被污染的排除法線索
+  generateSingleExclusionClue(story, categories = ['who', 'when'], isCorrupted = false) {
+    if (!this.secretCase || !story.casePools) return '';
     const labelMap = { who: '誰（嫌疑人）', when: '什麼時候', where: '在什麼地方', what: '做什麼' };
-    const targets = focusElement === 'all' ? ['who', 'when', 'where', 'what'] : [focusElement];
-    const clues = [];
+    const cat = categories[Math.floor(Math.random() * categories.length)];
+    const pool = story.casePools[cat] || [];
+    const trueVal = this.secretCase[cat];
+    const npcs = [NPCS.luhou, NPCS.cow, NPCS.jerry, NPCS.dove];
+    const npc = npcs[Math.floor(Math.random() * npcs.length)];
 
-    targets.forEach(cat => {
-      const pool = story.casePools[cat] || [];
-      const trueVal = this.secretCase[cat];
-      const wrongs = shuffleArray(pool.filter(item => item !== trueVal));
-      if (wrongs[0]) {
-        clues.push(`${NPCS.luhou.emoji}【${NPCS.luhou.name}】目擊證詞（關於「${labelMap[cat]}」）：「我有不在場證明可以排除【${wrongs[0]}】，絕對不是這個！」`);
+    let pickedItem = '';
+    if (isCorrupted) {
+      // 被壞人認知污染時：50% 給真實排除線索、50% 給偽造排除線索（假）
+      const giveFalse = Math.random() < 0.5;
+      if (giveFalse) {
+        pickedItem = trueVal;
+      } else {
+        const wrongs = pool.filter(item => item !== trueVal);
+        pickedItem = wrongs.length > 0 ? wrongs[Math.floor(Math.random() * wrongs.length)] : trueVal;
       }
-      if (wrongs[1]) {
-        clues.push(`${NPCS.cow.emoji}【${NPCS.cow.name}】夢話提示（關於「${labelMap[cat]}」）：「呼…剛檢查過線索，也可以排除【${wrongs[1]}】喔…ZZZ」`);
-      }
-      if (wrongs[2]) {
-        clues.push(`${NPCS.dove.emoji}【${NPCS.dove.name}】氣味辨識（關於「${labelMap[cat]}」）：「護身符顯示【${wrongs[2]}】是清白的！剩下沒被排除的那個就是真相！」`);
-      }
-    });
-    return shuffleArray(clues);
+      return `⚠️【情報遭干擾・50% 正確 / 50% 錯誤】${npc.emoji}【${npc.name}】調查線索（關於「${labelMap[cat]}」）：「已核對證詞，可以排除【${pickedItem}】！」`;
+    }
+    const wrongs = pool.filter(item => item !== trueVal);
+    pickedItem = wrongs.length > 0 ? wrongs[Math.floor(Math.random() * wrongs.length)] : '';
+    return `${npc.emoji}【${npc.name}】調查線索（關於「${labelMap[cat]}」）：「已核對證詞，可以排除【${pickedItem}】！」`;
   }
 
-  // 為全體玩家派發當前回合情報與選項（含稀有事件機率抽取）
+  // 為全體玩家派發當前回合情報與選項（不免費發真線索，需靠玩家行動搜查取得）
   assignRoundDataForAll() {
     const story = this.getStory();
     const roundCfg = story.rounds.find(r => r.round === this.round);
     if (!roundCfg) return;
 
     const allPlayers = Object.values(this.players);
-    const dynamicPool = this.buildDynamicCluesForRound(story, roundCfg.focusElement || 'who');
-    const goodPool = shuffleArray(dynamicPool.length > 0 ? dynamicPool : (roundCfg.goodClues || []));
     const evilPool = shuffleArray(roundCfg.evilClues || []);
 
     // 山中小屋式現場氛圍線索池（讓每個人拿到不同聊天話題）
     const chatFlavorPool = shuffleArray([
-      `${NPCS.luhou.emoji}【${NPCS.luhou.name}】端著酒杯晃過來說：「我剛剛好像看到有人躲在角落偷笑，大家快問問剛剛誰沒講話！」`,
-      `${NPCS.cow.emoji}【${NPCS.cow.name}】翻身打呼：「誰身上有牛肉味跟水泥味…喔不，這回合大家討論時記得核對前面拿到的數字順序喔…」`,
-      `${NPCS.jerry.emoji}【${NPCS.jerry.name}】拿著酪梨盤：「剛才我經過大門時聽到門鎖『喀』了一聲！這回合共有 ${allPlayers.filter(x => !x.eliminated).length} 人還活著，小心彼此！」`,
-      `${NPCS.dove.emoji}【${NPCS.dove.name}】拍翅膀：「氣味護身符感應到場上有人在演戲！建議大家可以輪流報出自己知道的線索來對質！」`,
+      `${NPCS.luhou.emoji}【${NPCS.luhou.name}】端著酒杯晃過來說：「我剛剛好像看到有人躲在角落偷笑，記得用搜查功能找線索對質！」`,
+      `${NPCS.cow.emoji}【${NPCS.cow.name}】翻身打呼：「誰身上有奇怪的味道…這回合大家要拿情報還是開護盾呢…ZZZ」`,
+      `${NPCS.jerry.emoji}【${NPCS.jerry.name}】拿著酪梨盤：「剛才我經過大門時聽到門鎖『喀』了一聲！大家快討論各自手上的排除線索！」`,
+      `${NPCS.dove.emoji}【${NPCS.dove.name}】拍翅膀：「氣味護身符提醒：如果懷疑情報被污染，記得跟其他搜查同方向的夥伴交叉比對！」`,
       `${NPCS.functional.emoji}【${NPCS.functional.name}】把手機螢幕亮給你看一眼又收回去：『目前全場共發生過 ${this.defectionCount} 次跳槽，別輕易相信任何人。』`
     ]);
 
-    let goodIdx = 0;
     let evilIdx = 0;
     let chatIdx = 0;
+
+    const hasVoteAction = (roundCfg.actions || []).some(opt => opt.type === 'vote');
 
     allPlayers.forEach(p => {
       if (p.eliminated) {
         p.currentClues = [];
-        p.currentOptions = [];
+        // 幽靈關鍵一票：小黑屋玩家在公投回合若還沒用過幽靈票，可投出最後關鍵一票！
+        if (hasVoteAction && !p.ghostVoteUsed) {
+          p.currentOptions = [{
+            id: 'ghost_final_vote',
+            label: '👻【幽靈關鍵一票（整場限 1 次）】從小黑屋投出神聖一票！',
+            type: 'vote',
+            needsTarget: true,
+            isRare: true,
+            desc: '《血染鐘樓》特別規則：即使已出局，你仍擁有一次影響公投結果的機會！'
+          }];
+        } else {
+          p.currentOptions = [];
+        }
         return;
       }
       const clues = [];
@@ -243,35 +279,54 @@ class GameEngine {
         clues.push(p.pendingInspectResult);
         p.pendingInspectResult = '';
       }
-      if (p.faction === 'good') {
-        if (goodPool.length > 0) {
-          clues.push(goodPool[goodIdx % goodPool.length]);
-          goodIdx++;
-        }
-      } else {
-        // 反派拿反派密報，同時給一條好人線索方便假裝
+      if (p.pendingClueResult) {
+        clues.push(p.pendingClueResult);
+        p.pendingClueResult = '';
+      }
+      if (p.faction === 'evil') {
         if (evilPool.length > 0) {
           clues.push(evilPool[evilIdx % evilPool.length]);
           evilIdx++;
         }
-        if (goodPool.length > 0) {
-          clues.push(`💡【偽裝參考線索】好人可能會聊到：「${goodPool[goodIdx % goodPool.length]}」`);
+        // 自動幫壞人生成現成演技台詞，聊天討論絕不詞窮
+        if (this.secretCase && story.casePools) {
+          const cats = ['who', 'when', 'where', 'what'];
+          const catMap = { who: '誰（嫌疑人）', when: '什麼時候', where: '在什麼地方', what: '做什麼' };
+          const c = cats[Math.floor(Math.random() * cats.length)];
+          const pool = story.casePools[c] || [];
+          const pickAct = pool[Math.floor(Math.random() * pool.length)] || '';
+          clues.push(`🎭【演技台詞參考】討論時可假裝說你搜查到（關於「${catMap[c]}」）：「已核對證詞，可以排除【${pickAct}】！」`);
         }
       }
-      // 幫每個人補上一條專屬聊天觀察情報，讓現場更有話題討論
+      // 幫每個人補上一條專屬聊天觀察情報
       if (chatFlavorPool.length > 0) {
         clues.push(chatFlavorPool[chatIdx % chatFlavorPool.length]);
         chatIdx++;
       }
 
-      // 組合本回合選項：基本選項（僅好人可提交破案拼圖、每人限查驗1次）+ 壞人武器籌備/刺殺 + 稀有選項
-      const options = (roundCfg.actions || [])
+      // 組合本回合選項：基本選項（僅好人可提交破案拼圖、過濾已用查驗、好人動態2選1/3選1搜查）+ 壞人武器/干擾 + 稀有選項
+      const hasClueAction = (roundCfg.actions || []).some(opt => opt.type === 'clue');
+      let options = (roundCfg.actions || [])
         .filter(opt => {
           if (opt.type === 'unlock' && p.faction !== 'good') return false;
+          if (opt.type === 'clue') return false; // 改為下方動態機率生成 2選1 或 3選1
           if (opt.type === 'inspect' && (p.inspectCount || 0) >= 1) return false;
           return true;
         })
         .map(opt => ({ ...opt, isRare: false }));
+
+      // 為好人隨機以機率產生 2選1 或 3選1 的搜查情報選項
+      if (p.faction === 'good' && hasClueAction) {
+        const cluePools = shuffleArray([
+          { id: `dyn_clue_who`, label: '🔎 搜查【👤 誰（嫌疑人）】方向線索', type: 'clue', categories: ['who'], desc: '追查誰有不在場證明' },
+          { id: `dyn_clue_when`, label: '🔎 搜查【🕒 什麼時候】方向線索', type: 'clue', categories: ['when'], desc: '核對案發時間軸證詞' },
+          { id: `dyn_clue_where`, label: '🔎 搜查【📍 在什麼地方】方向線索', type: 'clue', categories: ['where'], desc: '採證案發現場空間痕跡' },
+          { id: `dyn_clue_what`, label: '🔎 搜查【🎬 做什麼】方向線索', type: 'clue', categories: ['what'], desc: '調查犯案手法與經過' }
+        ]);
+        const pickCount = Math.random() < 0.5 ? 2 : 3; // 機率給 2選1 或 3選1
+        const dynamicClues = cluePools.slice(0, pickCount).map(o => ({ ...o, isRare: false }));
+        options = [...dynamicClues, ...options];
+      }
 
       // 壞人專屬武器系統：R5~R8 可花 2 回合準備武器；R9~R10 備妥武器後可發動刺殺
       if (p.faction === 'evil' && this.round >= 5 && this.round <= 8 && p.weaponStep < 2) {
@@ -307,8 +362,16 @@ class GameEngine {
         if (isDefect && (p.defected || this.defectionCount >= this.getMaxDefectionsAllowed())) {
           return; // 每人限跳1次，且全場達跳槽上限就不再刷出
         }
+        // 小局平衡保護：若跳槽成反派會讓存活好人少於 2 人，則不刷出跳槽成反派
+        if ((rare.type === 'defect_to_evil' || (rare.type === 'defect_toggle' && p.faction === 'good')) &&
+            Object.values(this.players).filter(x => !x.eliminated && x.faction === 'good').length <= 2) {
+          return;
+        }
         if (rare.type === 'inspect' && ((p.inspectCount || 0) >= 1 || this.inspectUsedCount >= this.getMaxInspectsAllowed())) {
           return; // 全場僅限1~2人可使用稀有查驗，達上限就不再刷出
+        }
+        if (rare.type === 'reveal_truth' && (this.revealedTruthKeys || []).length >= 1) {
+          return; // 全場最多只允許公開 1 項確定真相
         }
         const factionOk = rare.allowedFaction === 'any' || rare.allowedFaction === p.faction;
         if (factionOk && Math.random() <= (rare.chance || 0.2)) {
@@ -332,16 +395,13 @@ class GameEngine {
     if (!player) {
       return { ok: false, error: '找不到你的玩家紀錄，請重新輸入名字加入！' };
     }
-    if (player.eliminated) {
-      return { ok: false, error: '你已被公投放逐進小黑屋，目前為觀戰模式！' };
-    }
     if (player.actedRound >= this.round) {
       return { ok: false, error: '你這一回合已經完成行動囉，請等待其他同學或主持人推進！' };
     }
 
     const opt = (player.currentOptions || []).find(o => o.id === actionId);
     if (!opt) {
-      return { ok: false, error: '無效的行動選項！' };
+      return { ok: false, error: '無效的行動選項（或你目前為觀戰狀態無法執行此動作）！' };
     }
 
     const story = this.getStory();
@@ -350,16 +410,23 @@ class GameEngine {
     // 處理各類型行動
     switch (opt.type) {
       case 'clue': {
-        const counts = this.getCurrentFactionCounts();
-        const bonusPool = [
-          `${NPCS.luhou.emoji}【${NPCS.luhou.name}】悄悄拉住你：「別跟別人說，我用酒杯反光數了一下，目前暗處潛伏著 ${counts.evil} 位敵對陣營的人！」`,
-          `${NPCS.cow.emoji}【${NPCS.cow.name}】夢囈：「呼…密碼有好幾段，第 1 回合一定拼不出來，耐心等到第 5～6 回合集齊大家的線索再說…ZZZ」`,
-          `${NPCS.jerry.emoji}【${NPCS.jerry.name}】：「剛才我聞到有人身上有神祕氣味，大家討論時記得互相查驗身分確認立場！」`,
-          `${NPCS.dove.emoji}【${NPCS.dove.name}】：「氣味護身符感應報告：這場遊戲開局至今，全場一共發生過 ${this.defectionCount} 次【陣營跳槽】！」`,
-          `${NPCS.functional.emoji}【${NPCS.functional.name}】依然已讀不回你的問題，只在狀態欄留下一個「🔒 需要集齊多段碎片才能解開」的提示。`
-        ];
-        const picked = bonusPool[Math.floor(Math.random() * bonusPool.length)];
-        feedback = `🔎 搜查成功！獲得額外私密情報：\n${picked}`;
+        const cats = Array.isArray(opt.categories) && opt.categories.length > 0 ? opt.categories : ['who', 'when', 'where', 'what'];
+        this.roundPendingClues.push({ playerKey: player.key, categories: cats });
+        feedback = `🔎 你已前往搜查指定方向的線索！調查結果將於本回合結算時送入你的下一回合專屬情報！`;
+        break;
+      }
+
+      case 'corrupt_clue': {
+        if (player.faction !== 'evil') {
+          return { ok: false, error: '僅限反派可施放認知污染！' };
+        }
+        const target = this.players[String(targetKey || '').toLowerCase()];
+        if (!target) return { ok: false, error: '請選擇要污染情報的目標玩家！' };
+        if (target.key === player.key) return { ok: false, error: '不用污染自己啦！' };
+        if (target.eliminated) return { ok: false, error: '該玩家已出局，請選其他人！' };
+        this.roundPendingCorruptions[target.key] = player.key;
+        feedback = `💉 你已鎖定對「${target.name}」施放認知污染！若他本回合有搜查情報且未開護盾，就會拿到假線索！`;
+        this.historyLogs.push(`[R${this.round}] 💉 ${player.name} 對 ${target.name} 施放情報污染`);
         break;
       }
 
@@ -383,18 +450,42 @@ class GameEngine {
         break;
       }
 
-      case 'plant_fake': {
-        let fakeText = opt.fakeText || '';
-        if (!fakeText && opt.fakeCategory && this.secretCase) {
-          const catMap = { who: '誰（嫌疑人）', when: '時間', where: '地點', what: '犯案手法' };
-          const trueVal = this.secretCase[opt.fakeCategory];
-          const pool = (story.casePools && story.casePools[opt.fakeCategory]) || [];
-          const pickFake = pool[Math.floor(Math.random() * pool.length)] || trueVal;
-          fakeText = `📢【神祕目擊紙條】有人作證關於「${catMap[opt.fakeCategory]}」可以確定排除【${pickFake}】！`;
+      case 'group_corrupt': {
+        if (player.faction !== 'evil') {
+          return { ok: false, error: '僅限反派可發動群體認知污染！' };
         }
-        this.roundPendingFakes.push(fakeText || `📢【神祕紙條】現場證詞出現嚴重矛盾！`);
-        feedback = `💣 你已悄悄將假排除情報塞進了本回合公共情報板，等結算時大家就會看到了！`;
-        this.historyLogs.push(`[R${this.round}] ${player.name} 投放了假情報`);
+        this.roundGroupCorruptCount = (this.roundGroupCorruptCount || 0) + 2;
+        feedback = `🌫️ 你已發動「群體認知污染」！系統將於回合結算時隨機干擾最多 2 位本回合搜查的好人！`;
+        this.historyLogs.push(`[R${this.round}] 🌫️ ${player.name} 發動群體認知污染`);
+        break;
+      }
+
+      case 'plant_fake': {
+        const catMap = { who: '誰（嫌疑人）', when: '時間', where: '地點', what: '犯案手法' };
+        const cats = ['who', 'when', 'where', 'what'];
+        const count = opt.doubleSmoke ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          let fakeText = opt.fakeText || '';
+          if (!fakeText && this.secretCase) {
+            const targetCat = (opt.fakeCategory && opt.fakeCategory !== 'all')
+              ? opt.fakeCategory
+              : cats[Math.floor(Math.random() * cats.length)];
+            const trueVal = this.secretCase[targetCat];
+            const pool = (story.casePools && story.casePools[targetCat]) || [];
+            // 70% 機率精準替真相打掩護（把正解偽裝成「已排除」），30% 挑其他選項混淆，不劇透壞人但干擾力極強！
+            const pickFake = (Math.random() < 0.7 || pool.length === 0)
+              ? trueVal
+              : pool[Math.floor(Math.random() * pool.length)];
+            const npcList = [NPCS.luhou, NPCS.cow, NPCS.dove, NPCS.jerry];
+            const npc = npcList[Math.floor(Math.random() * npcList.length)];
+            fakeText = `📢【現場目擊紙條】${npc.emoji} ${npc.name} 似乎說關於「${catMap[targetCat]}」可以排除【${pickFake}】！`;
+          }
+          this.roundPendingFakes.push(fakeText || `📢【神祕紙條】現場證詞出現嚴重矛盾！`);
+        }
+        feedback = opt.doubleSmoke
+          ? `🌫️ 你已悄悄引爆「雙重煙霧彈」，本回合結算時會同時出現 2 條假線索混淆全場！`
+          : `💣 你已悄悄將假排除情報塞進了本回合公共情報板，等結算時大家就會看到了！`;
+        this.historyLogs.push(`[R${this.round}] 💣 ${player.name} 投放了${opt.doubleSmoke ? '雙重' : ''}假情報`);
         break;
       }
 
@@ -450,11 +541,34 @@ class GameEngine {
         break;
       }
 
+      case 'reveal_truth': {
+        if ((this.revealedTruthKeys || []).length >= 1) {
+          return { ok: false, error: '本局的公開鐵證名額已經使用過囉！' };
+        }
+        const catMap = { who: '👤 誰（嫌疑人）', when: '🕒 什麼時候', where: '📍 在什麼地方', what: '🎬 做什麼' };
+        const available = Object.keys(catMap).filter(k => !this.revealedTruthKeys.includes(k));
+        const pickedCat = available[Math.floor(Math.random() * available.length)] || 'who';
+        this.revealedTruthKeys.push(pickedCat);
+        const trueVal = this.secretCase ? this.secretCase[pickedCat] : '';
+        this.publicFeed.push(`📢【超稀有・全場公開鐵證！】「${player.name}」在現場發現了無法偽造的決定性證據——本局「${catMap[pickedCat]}」100% 確定就是：【${trueVal}】！！`);
+        this.historyLogs.push(`[R${this.round}] 📢 ${player.name} 觸發公開鐵證，揭曉 ${catMap[pickedCat]} = ${trueVal}`);
+        feedback = `📢【公開成功！】你已將「${catMap[pickedCat]} = ${trueVal}」的鐵證公布在全場公共情報板，幫大家直接鎖定了一項正解！`;
+        break;
+      }
+
       case 'vote': {
+        if (player.eliminated) {
+          if (player.ghostVoteUsed) {
+            return { ok: false, error: '你本局的幽靈關鍵一票已經使用過囉！' };
+          }
+          player.ghostVoteUsed = true;
+        }
         if (targetKey === '__ABSTAIN__') {
           player.voteTarget = null;
           this.roundVotes[player.key] = '__ABSTAIN__';
-          feedback = `🙅 你在本輪公投選擇了「棄票」，不投給任何人！`;
+          feedback = player.eliminated
+            ? `👻 你使用幽靈關鍵一票選擇「棄票」！`
+            : `🙅 你在本輪公投選擇了「棄票」，不投給任何人！`;
           this.historyLogs.push(`[R${this.round}] 🙅 ${player.name} 選擇棄票`);
           break;
         }
@@ -463,8 +577,10 @@ class GameEngine {
         if (target.eliminated) return { ok: false, error: '該玩家已經被關進小黑屋了，請改投其他人！' };
         player.voteTarget = target.key;
         this.roundVotes[player.key] = target.key;
-        feedback = `⚖️ 你已秘密投票處決「${target.name}」！`;
-        this.historyLogs.push(`[R${this.round}] ⚖️ ${player.name} 投票處決 ${target.name}`);
+        feedback = player.eliminated
+          ? `👻【幽靈關鍵一票】你從小黑屋投出了神聖一票給「${target.name}」！`
+          : `⚖️ 你已秘密投票處決「${target.name}」！`;
+        this.historyLogs.push(`[R${this.round}] ⚖️ ${player.name}${player.eliminated ? '(幽靈票)' : ''} 投票處決 ${target.name}`);
         break;
       }
 
@@ -526,6 +642,35 @@ class GameEngine {
       this.publicFeed.push(`⚠️【系統異象警報】第 ${this.round} 回合暗處似乎有人悄悄發生了「陣營跳槽」…但系統無法辨識是誰！`);
       this.roundDefectedFlag = false;
     }
+
+    // 結算本回合主動搜查情報（搭配反派單體 + 群體認知污染判斷）
+    if (this.roundPendingClues && this.roundPendingClues.length > 0) {
+      if (this.roundGroupCorruptCount > 0) {
+        const candidates = shuffleArray(this.roundPendingClues.filter(c => {
+          const sp = this.players[c.playerKey];
+          return sp && !sp.eliminated && sp.shieldedRound !== this.round && !this.roundPendingCorruptions[c.playerKey];
+        }));
+        candidates.slice(0, this.roundGroupCorruptCount).forEach(c => {
+          this.roundPendingCorruptions[c.playerKey] = '__GROUP__';
+        });
+      }
+      this.roundPendingClues.forEach(({ playerKey, categories }) => {
+        const searcher = this.players[playerKey];
+        if (!searcher || searcher.eliminated) return;
+        const isTargeted = !!this.roundPendingCorruptions[playerKey];
+        const isShielded = searcher.shieldedRound === this.round;
+        const isCorrupted = isTargeted && !isShielded;
+        const clueText = this.generateSingleExclusionClue(story, categories, isCorrupted);
+        searcher.pendingClueResult = clueText;
+        searcher.personalLog.push(`🔎【第 ${this.round} 回合搜查結果】${clueText}`);
+        if (isCorrupted) {
+          this.historyLogs.push(`[R${this.round}] 💉 ${searcher.name} 的搜查線索被成功污染（50%真/假）`);
+        }
+      });
+    }
+    this.roundPendingClues = [];
+    this.roundPendingCorruptions = {};
+    this.roundGroupCorruptCount = 0;
 
     // 結算本回合查驗結果（與護盾統一對決，徹底消除先按後按手速誤差）
     if (this.roundPendingInspects && this.roundPendingInspects.length > 0) {
@@ -606,8 +751,8 @@ class GameEngine {
       this.finishGame('good', `${story.factions.good.emoji}【${story.factions.good.name} 提前大獲全勝！】所有潛伏反派皆已被淘汰出局，「${story.protagonist}」守護了全場！`);
       return { ok: true, ended: true };
     }
-    if (aliveEvil >= aliveGood) {
-      this.finishGame('evil', `${story.factions.evil.emoji}【${story.factions.evil.name} 提前獲勝！】好人減員過多（存活 ${aliveGood} vs 反派 ${aliveEvil}），反派已掌控全場！`);
+    if (aliveGood === 0) {
+      this.finishGame('evil', `${story.factions.evil.emoji}【${story.factions.evil.name} 提前獲勝！】所有正義陣營玩家皆已出局，反派徹底掌控全場！`);
       return { ok: true, ended: true };
     }
 
@@ -636,36 +781,13 @@ class GameEngine {
       return;
     }
 
-    // 統計投票結果
-    const voteCounts = {};
-    Object.values(this.players).forEach(p => {
-      if (p.voteTarget && this.players[p.voteTarget]) {
-        voteCounts[p.voteTarget] = (voteCounts[p.voteTarget] || 0) + 1;
-      }
-    });
-
-    let topVotedKey = null;
-    let topVotes = 0;
-    Object.entries(voteCounts).forEach(([k, cnt]) => {
-      if (cnt > topVotes) {
-        topVotes = cnt;
-        topVotedKey = k;
-      }
-    });
-
-    const caughtEvil = topVotedKey && this.players[topVotedKey].faction === 'evil';
-
-    // 好人獲勝條件：成功解鎖密碼 OR 成功投出一名現任反派
-    if (this.puzzleUnlocked || caughtEvil) {
+    // 好人獲勝條件：成功拼出完整案件真相四要素（或先前已透過公投全滅反派）
+    if (this.puzzleUnlocked) {
       this.winnerFaction = 'good';
-      const reasons = [];
-      if (this.puzzleUnlocked) reasons.push(`成功解開密碼鎖（由 ${this.puzzleUnlockedBy} 破解）`);
-      if (caughtEvil) reasons.push(`精準揪出並投中了「${this.players[topVotedKey].name}」`);
-      this.winnerSummary = `${story.factions.good.emoji}【${story.factions.good.name} 獲勝！】「${story.protagonist}」帶領大家${reasons.join('，並')}！`;
+      this.winnerSummary = `${story.factions.good.emoji}【${story.factions.good.name} 獲勝！】「${story.protagonist}」帶領大家成功還原完整四要素真相（由 ${this.puzzleUnlockedBy} 結案破解）！`;
     } else {
       this.winnerFaction = 'evil';
-      const votedInfo = topVotedKey ? `好人誤投了「${this.players[topVotedKey].name}」` : '無人被成功指認';
-      this.winnerSummary = `${story.factions.evil.emoji}【${story.factions.evil.name} 獲勝！】密碼鎖未被解開且${votedInfo}，全場陷入反派的計謀之中！`;
+      this.winnerSummary = `${story.factions.evil.emoji}【${story.factions.evil.name} 獲勝！】直到最終回合結束，好人仍未能拼出完整案件真相，全場陷入反派的迷霧之中！`;
     }
 
     this.publicFeed.push(`🏆 ${this.winnerSummary}`);
@@ -682,14 +804,16 @@ class GameEngine {
     return { good, evil };
   }
 
-  // 全場最多允許跳槽次數（5人以下最多1次，6人以上最多2次）
+  // 全場最多允許跳槽次數（5人以下最多1次，6人以上最多2次，若為暗影狂歡夜再+1）
   getMaxDefectionsAllowed() {
-    return Object.keys(this.players).length <= 5 ? 1 : 2;
+    const base = Object.keys(this.players).length <= 5 ? 1 : 2;
+    return base + (this.worldEvent && this.worldEvent.id === 'double_defect' ? 1 : 0);
   }
 
-  // 全場最多允許稀有查驗次數（5人以下最多1人，6人以上最多2人）
+  // 全場最多允許稀有查驗次數（5人以下最多1人，6人以上最多2人，若為真實之眼覺醒夜再+1）
   getMaxInspectsAllowed() {
-    return Object.keys(this.players).length <= 5 ? 1 : 2;
+    const base = Object.keys(this.players).length <= 5 ? 1 : 2;
+    return base + (this.worldEvent && this.worldEvent.id === 'extra_inspect' ? 1 : 0);
   }
 
   // 取得單一玩家的即時狀態（嚴格保護其他人隱私 & 故事 2 隱藏內鬼）
@@ -750,6 +874,7 @@ class GameEngine {
         name: player.name,
         key: player.key,
         eliminated: !!player.eliminated,
+        ghostVoteUsed: !!player.ghostVoteUsed,
         actedThisRound: player.actedRound >= this.round,
         defected: player.defected,
         factionKey: hideTraitorUI ? 'coop' : player.faction,

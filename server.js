@@ -180,7 +180,10 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/game' && method === 'GET') {
     const gameHtml = path.join(PUBLIC_DIR, 'game.html');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store, no-cache, must-revalidate'
+    });
     fs.createReadStream(gameHtml).pipe(res);
     return;
   }
@@ -534,8 +537,12 @@ const server = http.createServer(async (req, res) => {
 
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    const headers = { 'Content-Type': contentType };
+    if (['.html', '.js', '.css'].includes(ext)) {
+      headers['Cache-Control'] = 'no-store, no-cache, must-revalidate';
+    }
 
-    res.writeHead(200, { 'Content-Type': contentType });
+    res.writeHead(200, headers);
     fs.createReadStream(filePath).pipe(res);
   });
 });

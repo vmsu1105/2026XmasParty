@@ -155,10 +155,10 @@ function renderGameState(state) {
     document.getElementById('playingRoundBadge').textContent = `第 ${state.round} / ${state.maxRounds} 回合`;
     const lockPill = document.getElementById('playingLockStatus');
     if (state.puzzleUnlocked) {
-      lockPill.textContent = '🔓 密碼鎖已成功解開！';
+      lockPill.textContent = '🎉 案件真相已成功還原！';
       lockPill.classList.add('unlocked');
     } else {
-      lockPill.textContent = `🔒 ${state.story.puzzleHintTitle}`;
+      lockPill.textContent = `🧩 ${state.story.puzzleHintTitle}`;
       lockPill.classList.remove('unlocked');
     }
 
@@ -199,10 +199,13 @@ function renderGameState(state) {
     const doneBox = document.getElementById('actedDoneBox');
     const elimBox = document.getElementById('eliminatedBanner');
 
-    if (me.eliminated) {
+    if (me.eliminated && (!me.currentOptions || me.currentOptions.length === 0 || me.actedThisRound)) {
       optList.style.display = 'none';
       extraBox.style.display = 'none';
-      doneBox.style.display = 'none';
+      doneBox.style.display = me.actedThisRound ? 'block' : 'none';
+      if (me.actedThisRound) {
+        document.getElementById('lastActionFeedback').textContent = lastFeedbackText || '你已完成本回合選擇！';
+      }
       if (elimBox) elimBox.style.display = 'block';
     } else if (me.actedThisRound) {
       optList.style.display = 'none';
