@@ -456,6 +456,22 @@ async function loadAdminState() {
       });
     });
 
+    // 難度切換按鈕（僅對 PvE 冒險劇本「荒野屠龍」顯示）
+    const diffWrap = document.getElementById('adminDifficultyWrap');
+    const supportsDiff = data.storyId === 'wild_west';
+    if (diffWrap) diffWrap.style.display = supportsDiff ? 'block' : 'none';
+    const diff = data.difficulty || 'normal';
+    const btnDiffNormal = document.getElementById('btnDiffNormal');
+    const btnDiffHard = document.getElementById('btnDiffHard');
+    if (supportsDiff && btnDiffNormal && btnDiffHard) {
+      btnDiffNormal.classList.toggle('active', diff === 'normal');
+      btnDiffHard.classList.toggle('active', diff === 'hard');
+      btnDiffNormal.disabled = data.phase !== 'lobby';
+      btnDiffHard.disabled = data.phase !== 'lobby';
+      btnDiffNormal.onclick = () => adminCommand('/api/game/admin/set-difficulty', { difficulty: 'normal' });
+      btnDiffHard.onclick = () => adminCommand('/api/game/admin/set-difficulty', { difficulty: 'hard' });
+    }
+
     // 玩家名單 (預設防爆雷不顯示陣營與跳槽狀態)
     const pList = document.getElementById('adminPlayersList');
     if (data.players.length === 0) {

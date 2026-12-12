@@ -217,6 +217,12 @@ const server = http.createServer(async (req, res) => {
     return sendGameJson(result.ok ? 200 : 400, result);
   }
 
+  if (pathname === '/api/game/admin/set-difficulty' && method === 'POST') {
+    const body = await getRequestBody(req);
+    const result = gameEngine.setDifficulty(body.authKey, body.difficulty);
+    return sendGameJson(result.ok ? 200 : 400, result);
+  }
+
   if (pathname === '/api/game/admin/start' && method === 'POST') {
     const body = await getRequestBody(req);
     const result = gameEngine.startGame(body.authKey);

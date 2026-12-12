@@ -28,6 +28,7 @@ class GameEngine {
 
   resetToLobby(storyId = 'wagyu_mystery') {
     const validStoryId = STORIES[storyId] ? storyId : 'wagyu_mystery';
+    if (!this.difficulty) this.difficulty = 'normal';
     this.phase = 'lobby'; // 'lobby' | 'playing' | 'ended'
     this.storyId = validStoryId;
     this.round = 0;
@@ -44,7 +45,19 @@ class GameEngine {
     this.roundPendingInspects = [];
     this.roundPendingClues = [];
     this.roundPendingCorruptions = {};
+    this.roundPendingPeeks = [];
     this.roundGroupCorruptCount = 0;
+    this.roundPendingScams = [];
+    this.roundPendingAB = {};
+    this.raidTeamBonus = 0;
+    this.dragonHp = 100;
+    this.raidOmenCount = 0;
+    this.raidLuckBonus = 0;
+    this.roundRaidSabotage = 0;
+    this.roundRaidVotes = {};
+    this.roundRaidFinale = {};
+    this.roundRaidBlessings = {};
+    this.roundRaidEvent = null;
     this.roundVotes = {};
     this.revealedTruthKeys = [];
     this.worldEvent = WORLD_EVENTS[0];
@@ -102,6 +115,24 @@ class GameEngine {
       defected: false,
       eliminated: false,
       ghostVoteUsed: false,
+      minorityChoice: null,
+      minorityShieldUsed: false,
+      scamScore: 100,
+      scamCard: null,
+      abWins: 0,
+      abChoice: null,
+      abDoubleUsed: false,
+      abDoubleActive: false,
+      minorityBluffUsed: false,
+      scamTraceUsed: false,
+      lastScamSummary: '',
+      abPeekUsed: false,
+      lastAbChoice: null,
+      raidPower: 2,
+      secretMission: null,
+      stunnedUntilRound: 0,
+      assassinKills: 0,
+      raidItems: [],
       weaponStep: 0,
       inspectCount: 0,
       actedRound: 0,
@@ -133,6 +164,19 @@ class GameEngine {
     return { ok: true, story: this.getStory() };
   }
 
+  // 主持人切換難度 (大廳狀態下: 'normal' | 'hard')
+  setDifficulty(authKey, difficulty) {
+    if (!ADMIN_KEYS.includes(authKey)) {
+      return { ok: false, error: '僅限主持人密碼可切換難度！' };
+    }
+    if (this.phase !== 'lobby') {
+      return { ok: false, error: '請先重置回大廳再切換難度！' };
+    }
+    this.difficulty = difficulty === 'hard' ? 'hard' : 'normal';
+    this.touch();
+    return { ok: true, difficulty: this.difficulty };
+  }
+
   // 主持人開始遊戲
   startGame(authKey) {
     if (!ADMIN_KEYS.includes(authKey)) {
@@ -160,11 +204,172 @@ class GameEngine {
     this.roundPendingInspects = [];
     this.roundPendingClues = [];
     this.roundPendingCorruptions = {};
+    this.roundPendingPeeks = [];
     this.roundGroupCorruptCount = 0;
+    this.roundPendingScams = [];
+    this.roundPendingAB = {};
+    this.raidTeamBonus = 0;
+    this.dragonHp = 100;
+    this.raidOmenCount = 0;
+    this.raidLuckBonus = 0;
+    this.roundRaidSabotage = 0;
+    this.roundRaidVotes = {};
+    this.roundRaidFinale = {};
+    this.roundRaidBlessings = {};
+    this.roundRaidEvent = null;
     this.roundVotes = {};
     this.revealedTruthKeys = [];
     this.winnerFaction = null;
     this.winnerSummary = '';
+
+    if (story.mode === 'minority_3') {
+      this.worldEvent = { id: 'minority_3', name: '⚖️ 3陣營少數決', desc: '最終站進人數最少（≥1人）的陣營即可全體獲勝！' };
+      this.secretCase = null;
+      this.roundPendingScams = [];
+      this.roundPendingAB = {};
+      this.publicFeed.push(`🎲【本局模式：${this.worldEvent.name}】${this.worldEvent.desc}`);
+      playerKeys.forEach(k => {
+        const p = this.players[k];
+        p.initialFaction = 'good';
+        p.faction = 'good';
+        p.defected = false;
+        p.eliminated = false;
+        p.ghostVoteUsed = false;
+        p.minorityChoice = null;
+        p.minorityShieldUsed = false;
+        p.scamScore = 100;
+        p.scamCard = null;
+        p.abWins = 0;
+        p.abChoice = null;
+        p.abDoubleUsed = false;
+        p.abDoubleActive = false;
+        p.weaponStep = 0;
+        p.inspectCount = 0;
+        p.actedRound = 0;
+        p.shieldedRound = 0;
+        p.voteTarget = null;
+        p.personalLog = [];
+      });
+      this.assignRoundDataForAll();
+      this.touch();
+      return { ok: true };
+    }
+
+    if (story.mode === 'trpg_raid') {
+      this.worldEvent = { id: 'trpg_raid', name: '🐉 山中小屋：12回合荒野屠龍冒險', desc: '分路打怪提升裝備與勝率！小心低機率暗殺者會在「剛好 2 人出任務」時殺掉同伴，殺滿 2 人且活到最後即可獲勝（可與屠龍者同贏）！' };
+      this.secretCase = null;
+      this.raidTeamBonus = 0;
+      this.dragonHp = 100;
+      this.raidOmenCount = 0;
+      this.raidLuckBonus = 0;
+      this.roundRaidSabotage = 0;
+      this.roundRaidVotes = {};
+      this.roundRaidFinale = {};
+      this.roundRaidBlessings = {};
+      this.roundRaidEvent = null;
+      this.publicFeed.push(`🎲【本局模式：${this.worldEvent.name}】${this.worldEvent.desc}`);
+
+      const hasSecretTraitor = playerKeys.length >= 3 && Math.random() < 0.10;
+      const traitorKey = hasSecretTraitor ? playerKeys[Math.floor(Math.random() * playerKeys.length)] : null;
+
+      playerKeys.forEach(k => {
+        const p = this.players[k];
+        const isTraitor = k === traitorKey;
+        p.initialFaction = isTraitor ? 'evil' : 'good';
+        p.faction = p.initialFaction;
+        p.defected = false;
+        p.eliminated = false;
+        p.ghostVoteUsed = false;
+        p.minorityChoice = null;
+        p.minorityShieldUsed = false;
+        p.scamScore = 100;
+        p.scamCard = null;
+        p.abWins = 0;
+        p.abChoice = null;
+        p.abDoubleUsed = false;
+        p.abDoubleActive = false;
+        p.raidPower = 2;
+        p.secretMission = isTraitor ? 'assassin' : null;
+        p.stunnedUntilRound = 0;
+        p.assassinKills = 0;
+        p.raidItems = [];
+        p.weaponStep = 0;
+        p.inspectCount = 0;
+        p.actedRound = 0;
+        p.shieldedRound = 0;
+        p.voteTarget = null;
+        p.personalLog = [];
+      });
+      this.assignRoundDataForAll();
+      this.touch();
+      return { ok: true };
+    }
+
+    if (story.mode === 'scam_line') {
+      this.worldEvent = { id: 'scam_line', name: '📞 詐騙熱線 Scam Line', desc: '每人起始 100 分！每回合抽真心卡或陷阱卡打給別人，或選擇拒接防詐，6 回合後最高分獲勝！' };
+      this.secretCase = null;
+      this.roundPendingScams = [];
+      this.roundPendingAB = {};
+      this.publicFeed.push(`🎲【本局模式：${this.worldEvent.name}】${this.worldEvent.desc}`);
+      playerKeys.forEach(k => {
+        const p = this.players[k];
+        p.initialFaction = 'good';
+        p.faction = 'good';
+        p.defected = false;
+        p.eliminated = false;
+        p.ghostVoteUsed = false;
+        p.minorityChoice = null;
+        p.minorityShieldUsed = false;
+        p.scamScore = 100;
+        p.scamCard = null;
+        p.abWins = 0;
+        p.abChoice = null;
+        p.abDoubleUsed = false;
+        p.abDoubleActive = false;
+        p.weaponStep = 0;
+        p.inspectCount = 0;
+        p.actedRound = 0;
+        p.shieldedRound = 0;
+        p.voteTarget = null;
+        p.personalLog = [];
+      });
+      this.assignRoundDataForAll();
+      this.touch();
+      return { ok: true };
+    }
+
+    if (story.mode === 'apple_banana') {
+      this.worldEvent = { id: 'apple_banana', name: '🍎🍌 蘋果香蕉少數派', desc: '每回合秘密選擇紅蘋果或黃香蕉，人數嚴格較少的一方全體 +1 勝場！R3 起可用一次雙倍押注（勝+2 / 敗-1）！' };
+      this.secretCase = null;
+      this.roundPendingScams = [];
+      this.roundPendingAB = {};
+      this.publicFeed.push(`🎲【本局模式：${this.worldEvent.name}】${this.worldEvent.desc}`);
+      playerKeys.forEach(k => {
+        const p = this.players[k];
+        p.initialFaction = 'good';
+        p.faction = 'good';
+        p.defected = false;
+        p.eliminated = false;
+        p.ghostVoteUsed = false;
+        p.minorityChoice = null;
+        p.minorityShieldUsed = false;
+        p.scamScore = 100;
+        p.scamCard = null;
+        p.abWins = 0;
+        p.abChoice = null;
+        p.abDoubleUsed = false;
+        p.abDoubleActive = false;
+        p.weaponStep = 0;
+        p.inspectCount = 0;
+        p.actedRound = 0;
+        p.shieldedRound = 0;
+        p.voteTarget = null;
+        p.personalLog = [];
+      });
+      this.assignRoundDataForAll();
+      this.touch();
+      return { ok: true };
+    }
 
     // 隨機抽取本局世界事件，讓每場體驗更多元
     this.worldEvent = WORLD_EVENTS[Math.floor(Math.random() * WORLD_EVENTS.length)];
@@ -193,6 +398,8 @@ class GameEngine {
       p.defected = false;
       p.eliminated = false;
       p.ghostVoteUsed = false;
+      p.minorityChoice = null;
+      p.minorityShieldUsed = false;
       p.weaponStep = 0;
       p.inspectCount = 0;
       p.actedRound = 0;
@@ -233,9 +440,382 @@ class GameEngine {
     return `${npc.emoji}【${npc.name}】調查線索（關於「${labelMap[cat]}」）：「已核對證詞，可以排除【${pickedItem}】！」`;
   }
 
+  // 3陣營少數決專屬回合情報與選項派發
+  assignMinorityRoundData(story) {
+    const teams = story.minorityTeams || [];
+    const allPlayers = Object.values(this.players);
+    allPlayers.forEach(p => {
+      const clues = [];
+      if (p.pendingInspectResult) {
+        clues.push(p.pendingInspectResult);
+        p.pendingInspectResult = '';
+      }
+      const curTeam = teams.find(t => t.id === p.minorityChoice);
+      clues.push(curTeam
+        ? `📌 你目前暫定的陣營是：【${curTeam.name}】（隨時可改邊，R6 最終鎖定！）`
+        : '📌 你目前尚未選擇任何陣營，請先選一個初步立場並開始聊天互騙吧！'
+      );
+
+      const options = teams.map(t => ({
+        id: `minority_pick_${t.id}`,
+        label: `${this.round >= story.maxRounds ? '🔒【最終鎖定】加入：' : '📝 選擇 / 切換至：'}${t.name}`,
+        type: 'pick_minority',
+        teamId: t.id,
+        isRare: false,
+        desc: t.desc
+      }));
+
+      if (this.round >= 2 && this.round < story.maxRounds) {
+        if ((p.inspectCount || 0) < 1) {
+          options.push({
+            id: 'minority_peek',
+            label: '🔍【整場限 1 次】偷窺一位玩家目前的意向陣營',
+            type: 'peek_minority',
+            needsTarget: true,
+            isRare: true,
+            desc: '抓出嘴上說一套、手機按另一套的騙子！'
+          });
+        }
+        if (!p.minorityShieldUsed) {
+          options.push({
+            id: 'minority_shield',
+            label: '🌫️【整場限 1 次】隱身煙霧彈（本輪隱藏意向＋防偷窺）',
+            type: 'shield_minority',
+            isRare: true,
+            desc: '維持目前選擇但不計入本輪人數統計，且免疫偷窺！'
+          });
+        }
+        if (!p.minorityBluffUsed) {
+          options.push({
+            id: 'minority_bluff',
+            label: '📢【免費・限 1 次】匿名放假風聲誤導全場！',
+            type: 'minority_bluff',
+            isRare: true,
+            desc: '不消耗本回合選隊機會！在公共板匿名喊一句隨機陣營人超少的假情報！'
+          });
+        }
+      }
+
+      p.currentClues = clues;
+      p.currentOptions = options;
+      p.personalLog.push(`--- 第 ${this.round} 回合 ---\n${clues.join('\n')}`);
+    });
+  }
+
+  // 派發 Scam Line 詐騙熱線回合手牌與選項
+  assignScamLineRoundData(story) {
+    const roundCfg = story.rounds.find(r => r.round === this.round) || {};
+    const allPlayers = Object.values(this.players);
+    const ranked = [...allPlayers].sort((a, b) => b.scamScore - a.scamScore);
+    const topScore = ranked[0] ? ranked[0].scamScore : 100;
+
+    allPlayers.forEach(p => {
+      const rRoll = Math.random();
+      const card = rRoll < 0.15 ? 'gold' : (rRoll < 0.50 ? 'real' : 'trap');
+      p.scamCard = card;
+      const cardLabel = card === 'gold'
+        ? '👑 黃金真心卡（稀有！對方接聽：雙方各 +40 分；若拒接：+0 分）'
+        : (card === 'real'
+          ? '💎 真心卡（對方接聽：雙方各 +25 分；若對方拒接：雙方 +0 分）'
+          : '💣 陷阱卡（對方接聽：你 +30 分、對方 -40 分；若對方拒接：你反扣 -20 分！）');
+
+      const blockOnCooldown = p.shieldedRound === this.round - 1 && this.round > 1;
+      const clues = [
+        `💰【目前積分】你現在有 ${p.scamScore} 分（全場最高：${topScore} 分）`,
+        `🃏【本回合手牌】你抽到了：${cardLabel}`,
+        blockOnCooldown
+          ? `⚠️【防詐冷卻中】你上回合剛開過拒接，本回合無法連續拒接，必須打電話給別人！`
+          : (roundCfg.flavor ? `📢 ${roundCfg.flavor}` : `💬 口頭試探大家吧：你要打電話給誰？還是覺得自己會被騙而選擇拒接？`)
+      ];
+
+      const cardShort = card === 'gold' ? '👑 黃金真心卡' : (card === 'real' ? '💎 真心卡' : '💣 陷阱卡');
+      const options = [
+        {
+          id: 'scam_send',
+          label: `📞 打電話送出手牌（${cardShort}）`,
+          type: 'scam_send',
+          needsTarget: true,
+          desc: '選擇一位玩家撥出本回合電話！'
+        }
+      ];
+
+      if (!blockOnCooldown) {
+        options.push({
+          id: 'scam_block',
+          label: '📵 開啟防詐拒接（保護本回合・下輪冷卻）',
+          type: 'scam_block',
+          needsTarget: false,
+          desc: '本回合不接任何人來電：擋下陷阱卡可讓對方反扣 20 分（不可連續兩回合使用）！'
+        });
+      }
+
+      if (this.round >= 2 && !p.scamTraceUsed) {
+        options.push({
+          id: 'scam_trace',
+          label: '🕵️【免費・限 1 次】調閱一位玩家上回合的通話紀錄',
+          type: 'scam_trace',
+          needsTarget: true,
+          isRare: true,
+          desc: '不消耗本回合出牌機會！立即查看對方上回合打了真心卡、陷阱卡還是拒接！'
+        });
+      }
+
+      p.currentClues = clues;
+      p.currentOptions = options;
+      p.personalLog.push(`--- 第 ${this.round} 回合（目前 ${p.scamScore} 分）---\n手牌：${cardShort}`);
+    });
+  }
+
+  // 派發紅蘋果 vs 黃香蕉回合情報與選項
+  assignAppleBananaRoundData(story) {
+    const roundCfg = story.rounds.find(r => r.round === this.round) || {};
+    const allPlayers = Object.values(this.players);
+    const ranked = [...allPlayers].sort((a, b) => b.abWins - a.abWins);
+    const topWins = ranked[0] ? ranked[0].abWins : 0;
+
+    allPlayers.forEach(p => {
+      p.abChoice = null;
+      p.abDoubleActive = false;
+
+      const isDoubleRound = this.round === 4;
+      const clues = [
+        `🏆【目前勝場】你已累積 ${p.abWins} 勝（全場最高：${topWins} 勝）`,
+        isDoubleRound
+          ? `🔥【第 4 回合・霧夜加碼】本回合少數派基礎獎勵直接翻倍（+2 勝）！開雙倍押注贏了直接 +4 勝！`
+          : `⚖️【規則提醒】每回合嚴格少數的一邊全體 +1 勝！平手則無人得分。`,
+        roundCfg.flavor ? `📢 ${roundCfg.flavor}` : `💬 觀察大家眼神與話術，猜猜這回合哪邊人會比較少？`
+      ];
+
+      const options = [
+        {
+          id: 'ab_pick_A',
+          label: '🍎 選擇【紅蘋果】',
+          type: 'pick_ab',
+          choice: 'A',
+          isDouble: false,
+          desc: '若本回合紅蘋果人數嚴格少於黃香蕉，獲得 +1 勝場！'
+        },
+        {
+          id: 'ab_pick_B',
+          label: '🍌 選擇【黃香蕉】',
+          type: 'pick_ab',
+          choice: 'B',
+          isDouble: false,
+          desc: '若本回合黃香蕉人數嚴格少於紅蘋果，獲得 +1 勝場！'
+        }
+      ];
+
+      if (this.round >= 3 && !p.abDoubleUsed) {
+        options.push(
+          {
+            id: 'ab_double_A',
+            label: '⚡【整場限 1 次】雙倍押注 🍎 紅蘋果（勝 +2 / 敗 -1）',
+            type: 'pick_ab',
+            choice: 'A',
+            isDouble: true,
+            isRare: true,
+            desc: '賭紅蘋果是少數派！贏了 +2 勝，輸了倒扣 1 勝！'
+          },
+          {
+            id: 'ab_double_B',
+            label: '⚡【整場限 1 次】雙倍押注 🍌 黃香蕉（勝 +2 / 敗 -1）',
+            type: 'pick_ab',
+            choice: 'B',
+            isDouble: true,
+            isRare: true,
+            desc: '賭黃香蕉是少數派！贏了 +2 勝，輸了倒扣 1 勝！'
+          }
+        );
+      }
+
+      if (this.round >= 2 && !p.abPeekUsed) {
+        options.push({
+          id: 'ab_peek',
+          label: '🕵️【免費・限 1 次】偷窺一位玩家上回合選蘋果還是香蕉',
+          type: 'ab_peek',
+          needsTarget: true,
+          isRare: true,
+          desc: '不消耗本回合選擇機會！抓出誰總是喜歡走冷門！'
+        });
+      }
+
+      p.currentClues = clues;
+      p.currentOptions = options;
+      p.personalLog.push(`--- 第 ${this.round} 回合（目前 ${p.abWins} 勝）---`);
+    });
+  }
+
+  // 派發 TRPG 分路打怪回合情報與選項
+  assignTrpgRaidRoundData(story) {
+    const roundCfg = story.rounds.find(r => r.round === this.round) || {};
+    const allPlayers = Object.values(this.players);
+    const alive = allPlayers.filter(p => !p.eliminated);
+    const totalPower = alive.reduce((s, p) => s + p.raidPower, 0) + this.raidTeamBonus;
+    const isHard = this.difficulty === 'hard';
+    const dragonThreshold = isHard
+      ? Math.max(allPlayers.length * 14, Math.round(this.dragonHp * 1.15))
+      : Math.max(allPlayers.length * 10, Math.round(this.dragonHp * 0.9));
+
+    const itemNames = {
+      potion: '💊 治療藥水(擋1次傷/死)',
+      crystal: '🔮 真實水晶球(驗暗殺者)'
+    };
+
+    allPlayers.forEach(p => {
+      if (p.eliminated) {
+        p.currentClues = [
+          `💀【已陣亡】你在荒野冒險中不幸犧牲，目前在靈界守護隊友！`,
+          `🐉 魔龍目前剩餘 HP：${this.dragonHp} / 100 ｜ 存活隊友：${alive.length} 人`
+        ];
+        p.currentOptions = alive.length > 0 ? [
+          {
+            id: 'raid_ghost_bless',
+            label: '👻【靈界祝福】守護一位存活隊友（本回合免傷＋輸出支援）',
+            type: 'raid_ghost_bless',
+            needsTarget: true,
+            desc: '陣亡後仍可參與！選擇一位活著的夥伴，保護他本回合不受打怪傷害！'
+          }
+        ] : [];
+        p.personalLog.push(`--- 第 ${this.round} 回合（靈界守護）---`);
+        return;
+      }
+
+      if (p.stunnedUntilRound === this.round) {
+        p.currentClues = [
+          `🤕【受傷不能動】你上回合冒險受傷，本回合強制在營地休養（無法出征或鍛造）！`,
+          `🐉 魔龍目前 HP：${this.dragonHp} / 100 ｜ ⚔️ 你的裝備等級：Lv.${p.raidPower}`
+        ];
+        p.currentOptions = [];
+        p.personalLog.push(`--- 第 ${this.round} 回合（受傷休養不能動）---`);
+        return;
+      }
+
+      const myItemsText = (p.raidItems && p.raidItems.length > 0)
+        ? p.raidItems.map(i => itemNames[i] || i).join('、')
+        : '無';
+
+      const clues = [
+        `🐉【黃金魔龍 HP】${this.dragonHp} / 100（目前預估擊殺需 ${dragonThreshold} 總戰力）｜ 👁️ 預兆：${this.raidOmenCount}`,
+        `⚔️【你的裝備】Lv.${p.raidPower} ｜ 🎒【道具】${myItemsText} ｜ 🛡️【團隊加成】+${this.raidTeamBonus}（存活總戰力 ${totalPower}）`,
+        p.secretMission === 'assassin'
+          ? `🗡️【秘密任務：暗殺者】只要跟「剛好 1 名同伴（合計 2 人）」走同一條路線即可暗殺他！殺滿 2 人（目前 ${p.assassinKills}/2）並活到最後即可獲勝（可與屠龍者同贏）！`
+          : `📜【團隊目標】你是一般冒險者！裝備越好打怪成功率越高，第 12 回合合力擊殺魔龍即獲勝！`,
+        this.roundRaidEvent ? `⚡【本回合山中小屋事件】${this.roundRaidEvent.name}：${this.roundRaidEvent.desc}` : (roundCfg.flavor ? `📢 ${roundCfg.flavor}` : `💬 跟隊友討論這回合誰要去森林、火山或古宅尋寶？小心別只有 2 人同行！`)
+      ];
+
+      let options = [];
+      if (this.round < story.maxRounds) {
+        options = [
+          {
+            id: 'raid_forest',
+            label: '🌲 前往【迷霧森林】（低風險穩健團戰）',
+            type: 'raid_vote',
+            route: 'forest',
+            desc: '基礎 70%+裝備加成：贏了裝備 +1、團隊 +2、30%機率撿💊藥水！失敗僅 1 人受傷不能動！'
+          },
+          {
+            id: 'raid_volcano',
+            label: '🔥 前往【熔岩峽谷】（高風險高報酬）',
+            type: 'raid_vote',
+            route: 'volcano',
+            desc: '贏了裝備 +2、團隊 +2、魔龍 -15 HP！失敗隨機 1 人重傷不能動或死亡！'
+          },
+          {
+            id: 'raid_mansion',
+            label: '🏚️ 前往【荒野廢棄古宅】（抽道具／預兆／水晶球）',
+            type: 'raid_vote',
+            route: 'mansion',
+            desc: '山中小屋式探索！有機會拿到💊治療藥水、🔮真實水晶球或🗡️聖劍(+2)！'
+          },
+          {
+            id: 'raid_camp',
+            label: '⛺ 留守營地【鍛造裝備】',
+            type: 'raid_camp',
+            desc: '不出征打怪，直接讓自己裝備 +1（完全安全）！'
+          }
+        ];
+        if (p.raidItems && p.raidItems.includes('crystal')) {
+          options.push({
+            id: 'raid_use_crystal',
+            label: '🔮【使用道具】真實水晶球・立即查驗一名隊友是否為暗殺者',
+            type: 'raid_use_crystal',
+            needsTarget: true,
+            isRare: true,
+            desc: '消耗水晶球，立刻看穿一名隊友是「⚔️ 冒險隊員」還是「🗡️ 暗殺者」！'
+          });
+        }
+        if (p.secretMission === 'assassin') {
+          options.push(
+            {
+              id: 'raid_assassin_forest',
+              label: '🗡️【暗殺潛行】前往🌲迷霧森林（若剛好 2 人同行即暗殺！）',
+              type: 'raid_assassin_route',
+              route: 'forest',
+              isRare: true,
+              desc: '若只有你跟另 1 人去森林，直接殺掉他（+1 擊殺數）！否則正常打怪不暴露！'
+            },
+            {
+              id: 'raid_assassin_volcano',
+              label: '🗡️【暗殺潛行】前往🔥熔岩峽谷（若剛好 2 人同行即暗殺！）',
+              type: 'raid_assassin_route',
+              route: 'volcano',
+              isRare: true,
+              desc: '若只有你跟另 1 人去峽谷，直接殺掉他（+1 擊殺數）！否則正常打怪不暴露！'
+            },
+            {
+              id: 'raid_assassin_mansion',
+              label: '🗡️【暗殺潛行】前往🏚️廢棄古宅（若剛好 2 人同行即暗殺！）',
+              type: 'raid_assassin_route',
+              route: 'mansion',
+              isRare: true,
+              desc: '若只有你跟另 1 人去古宅，直接殺掉他（+1 擊殺數）！否則正常尋寶不暴露！'
+            }
+          );
+        }
+      } else {
+        options = [
+          {
+            id: 'raid_strike',
+            label: '⚔️ 全力揮劍突擊魔龍！（戰力額外 +2）',
+            type: 'raid_finale',
+            stance: 'strike',
+            desc: '為團隊貢獻額外 +2 戰力擊殺魔龍！'
+          },
+          {
+            id: 'raid_guard',
+            label: '🛡️ 舉盾穩健輸出（正常計算戰力）',
+            type: 'raid_finale',
+            stance: 'guard',
+            desc: '以目前裝備戰力協助屠龍！'
+          }
+        ];
+      }
+
+      p.currentClues = clues;
+      p.currentOptions = options;
+      p.personalLog.push(`--- 第 ${this.round} 回合（裝備 Lv.${p.raidPower} / 魔龍 HP ${this.dragonHp}）---`);
+    });
+  }
+
   // 為全體玩家派發當前回合情報與選項（不免費發真線索，需靠玩家行動搜查取得）
   assignRoundDataForAll() {
     const story = this.getStory();
+    if (story.mode === 'minority_3') {
+      this.assignMinorityRoundData(story);
+      return;
+    }
+    if (story.mode === 'scam_line') {
+      this.assignScamLineRoundData(story);
+      return;
+    }
+    if (story.mode === 'apple_banana') {
+      this.assignAppleBananaRoundData(story);
+      return;
+    }
+    if (story.mode === 'trpg_raid') {
+      this.assignTrpgRaidRoundData(story);
+      return;
+    }
     const roundCfg = story.rounds.find(r => r.round === this.round);
     if (!roundCfg) return;
 
@@ -610,6 +1190,196 @@ class GameEngine {
         break;
       }
 
+      case 'pick_minority': {
+        const team = (story.minorityTeams || []).find(t => t.id === opt.teamId);
+        if (!team) return { ok: false, error: '無效的陣營選項！' };
+        player.minorityChoice = team.id;
+        feedback = this.round >= story.maxRounds
+          ? `🔒【最終鎖定】你已將最終站隊鎖定為【${team.name}】！開牌時刻即將來臨…`
+          : `📝 你已暫時將意向切換至【${team.name}】！小心別被別人猜出來囉！`;
+        this.historyLogs.push(`[R${this.round}] 📝 ${player.name} 選擇意向：${team.name}`);
+        break;
+      }
+
+      case 'peek_minority': {
+        if ((player.inspectCount || 0) >= 1) {
+          return { ok: false, error: '你本局唯一的 1 次偷窺機會已用完囉！' };
+        }
+        const target = this.players[String(targetKey || '').toLowerCase()];
+        if (!target) return { ok: false, error: '請選擇要偷窺的對象！' };
+        if (target.key === player.key) return { ok: false, error: '不用偷窺自己啦！' };
+        player.inspectCount = 1;
+        this.roundPendingPeeks.push({ inspector: player.key, target: target.key });
+        feedback = `🔍 你已鎖定偷窺「${target.name}」的陣營意向！結果將於本回合結算時送入你的下一回合情報…`;
+        break;
+      }
+
+      case 'shield_minority': {
+        player.minorityShieldUsed = true;
+        player.shieldedRound = this.round;
+        feedback = `🌫️ 已啟動「隱身煙霧彈」！本回合你將不計入公開人數統計，並免疫所有人的偷窺！`;
+        this.historyLogs.push(`[R${this.round}] 🌫️ ${player.name} 使用隱身煙霧彈`);
+        break;
+      }
+
+      case 'scam_send': {
+        const target = this.players[String(targetKey || '').toLowerCase()];
+        if (!target || target.key === player.key) {
+          return { ok: false, error: '請選擇一位其他玩家撥打電話！' };
+        }
+        this.roundPendingScams = (this.roundPendingScams || []).filter(s => s.senderKey !== player.key);
+        this.roundPendingScams.push({
+          senderKey: player.key,
+          targetKey: target.key,
+          card: player.scamCard || 'real'
+        });
+        const cardName = player.scamCard === 'gold' ? '👑 黃金真心卡' : (player.scamCard === 'trap' ? '💣 陷阱卡' : '💎 真心卡');
+        feedback = `📞 你已將手上的【${cardName}】撥打給 ${target.name}！結算後將揭曉對方是否接聽！`;
+        this.historyLogs.push(`[R${this.round}] 📞 ${player.name} 打電話給 ${target.name}（${cardName}）`);
+        break;
+      }
+
+      case 'scam_trace': {
+        if (player.scamTraceUsed) return { ok: false, error: '你本局已經調閱過通話紀錄了！' };
+        const target = this.players[String(targetKey || '').toLowerCase()];
+        if (!target || target.key === player.key) return { ok: false, error: '請選擇一位其他玩家進行調閱！' };
+        player.scamTraceUsed = true;
+        player.currentOptions = player.currentOptions.filter(o => o.id !== 'scam_trace');
+        feedback = `🕵️【免費調閱結果】「${target.name}」上回合行為：${target.lastScamSummary || '尚未有紀錄（剛開局觀望）'}（你本回合仍可繼續出牌或拒接！）`;
+        player.personalLog.push(feedback);
+        this.touch();
+        return { ok: true, feedback };
+      }
+
+      case 'minority_bluff': {
+        if (player.minorityBluffUsed) return { ok: false, error: '你本局已經放過假風聲了！' };
+        const teams = story.minorityTeams || [];
+        const fakeTeam = teams[Math.floor(Math.random() * teams.length)];
+        player.minorityBluffUsed = true;
+        player.currentOptions = player.currentOptions.filter(o => o.id !== 'minority_bluff');
+        this.publicFeed.push(`📢【匿名小道消息】有人偷偷爆料：「據說目前【${fakeTeam ? fakeTeam.name : '某陣營'}】人數最少，快衝啊！」（可信度未知…）`);
+        feedback = `📢 已匿名發出假風聲誤導全場！（不消耗本回合行動，請繼續選擇你的陣營！）`;
+        this.touch();
+        return { ok: true, feedback };
+      }
+
+      case 'ab_peek': {
+        if (player.abPeekUsed) return { ok: false, error: '你本局已經偷窺過一次了！' };
+        const target = this.players[String(targetKey || '').toLowerCase()];
+        if (!target || target.key === player.key) return { ok: false, error: '請選擇一位其他玩家偷窺！' };
+        player.abPeekUsed = true;
+        player.currentOptions = player.currentOptions.filter(o => o.id !== 'ab_peek');
+        const prev = target.lastAbChoice === 'A' ? '🍎 紅蘋果' : (target.lastAbChoice === 'B' ? '🍌 黃香蕉' : '未選擇');
+        feedback = `🕵️【免費偷窺結果】「${target.name}」上回合選了：【${prev}】！（你本回合仍可繼續選擇蘋果或香蕉！）`;
+        player.personalLog.push(feedback);
+        this.touch();
+        return { ok: true, feedback };
+      }
+
+      case 'scam_block': {
+        if (player.shieldedRound === this.round - 1 && this.round > 1) {
+          return { ok: false, error: '不可連續兩回合開啟防詐拒接！本回合請選擇一位玩家撥打電話！' };
+        }
+        player.shieldedRound = this.round;
+        feedback = `📵 已開啟「防詐拒接」！本回合你將不接任何來電，若有人對你打陷阱卡將被反扣 20 分！`;
+        this.historyLogs.push(`[R${this.round}] 📵 ${player.name} 開啟防詐拒接`);
+        break;
+      }
+
+      case 'pick_ab': {
+        const choice = opt.choice === 'B' ? 'B' : 'A';
+        player.abChoice = choice;
+        this.roundPendingAB[player.key] = choice;
+        const choiceLabel = choice === 'A' ? '🍎 紅蘋果' : '🍌 黃香蕉';
+        if (opt.isDouble && !player.abDoubleUsed) {
+          player.abDoubleUsed = true;
+          player.abDoubleActive = true;
+          feedback = `⚡ 已鎖定「雙倍押注」選擇【${choiceLabel}】！（勝 +2 / 敗 -1）`;
+          this.historyLogs.push(`[R${this.round}] ⚡ ${player.name} 雙倍押注 ${choiceLabel}`);
+        } else {
+          feedback = `✅ 你已選擇【${choiceLabel}】，等待全體結算本回合人數！`;
+          this.historyLogs.push(`[R${this.round}] 🎯 ${player.name} 選擇 ${choiceLabel}`);
+        }
+        break;
+      }
+
+      case 'raid_vote': {
+        if (player.stunnedUntilRound === this.round) {
+          return { ok: false, error: '🤕 你本回合受傷不能動，正在營地休養！' };
+        }
+        const route = ['volcano', 'mansion'].includes(opt.route) ? opt.route : 'forest';
+        this.roundRaidVotes[player.key] = { route, assassinate: false };
+        const routeMap = { volcano: '🔥 熔岩峽谷', mansion: '🏚️ 荒野廢棄古宅', forest: '🌲 迷霧森林' };
+        feedback = `🗺️ 你已選擇前往【${routeMap[route]}】！等待本回合各路隊伍結算！`;
+        this.historyLogs.push(`[R${this.round}] 🗺️ ${player.name} 前往 ${routeMap[route]}`);
+        break;
+      }
+
+      case 'raid_assassin_route': {
+        if (player.stunnedUntilRound === this.round) {
+          return { ok: false, error: '🤕 你本回合受傷不能動，無法執行暗殺！' };
+        }
+        const route = ['volcano', 'mansion'].includes(opt.route) ? opt.route : 'forest';
+        this.roundRaidVotes[player.key] = { route, assassinate: true };
+        const routeMap = { volcano: '🔥 熔岩峽谷', mansion: '🏚️ 荒野廢棄古宅', forest: '🌲 迷霧森林' };
+        feedback = `🗡️ 你已潛行前往【${routeMap[route]}】！若剛好只有 2 人同行，你將趁機暗殺同伴！`;
+        this.historyLogs.push(`[R${this.round}] 🗡️ ${player.name} 暗殺潛行前往 ${routeMap[route]}`);
+        break;
+      }
+
+      case 'raid_use_crystal': {
+        const target = this.players[String(targetKey || '').toLowerCase()];
+        if (!target || target.key === player.key) {
+          return { ok: false, error: '請選擇一位其他隊友進行水晶球查驗！' };
+        }
+        const idx = (player.raidItems || []).indexOf('crystal');
+        if (idx === -1) return { ok: false, error: '你身上沒有真實水晶球！' };
+        player.raidItems.splice(idx, 1);
+        const isAssassin = target.secretMission === 'assassin';
+        feedback = isAssassin
+          ? `🔮【真實水晶球顯靈】「${target.name}」身上散發濃烈殺氣——他是【🗡️ 暗殺者】！`
+          : `🔮【真實水晶球顯靈】「${target.name}」內心坦蕩，確定是一般【⚔️ 冒險隊員】！`;
+        player.personalLog.push(feedback);
+        this.historyLogs.push(`[R${this.round}] 🔮 ${player.name} 用水晶球查驗 ${target.name}（${isAssassin ? '暗殺者' : '冒險隊員'}）`);
+        break;
+      }
+
+      case 'raid_ghost_bless': {
+        const target = this.players[String(targetKey || '').toLowerCase()];
+        if (!target || target.eliminated) {
+          return { ok: false, error: '請選擇一位存活的隊友給予靈界祝福！' };
+        }
+        this.roundRaidBlessings[player.key] = target.key;
+        feedback = `👻 你已對「${target.name}」施放靈界祝福！本回合他將獲得保護免於打怪傷亡！`;
+        this.historyLogs.push(`[R${this.round}] 👻 ${player.name} 靈界祝福 ${target.name}`);
+        break;
+      }
+
+      case 'raid_camp': {
+        if (player.stunnedUntilRound === this.round) {
+          return { ok: false, error: '🤕 你本回合受傷不能動，只能休養！' };
+        }
+        delete this.roundRaidVotes[player.key];
+        player.raidPower += 1;
+        player.shieldedRound = this.round;
+        feedback = `⛺ 你留守營地鍛造裝備，個人裝備提升至 Lv.${player.raidPower}！`;
+        this.historyLogs.push(`[R${this.round}] ⛺ ${player.name} 留守鍛造（Lv.${player.raidPower}）`);
+        break;
+      }
+
+      case 'raid_finale': {
+        if (player.stunnedUntilRound === this.round) {
+          return { ok: false, error: '🤕 你本回合受傷不能動，無法出戰！' };
+        }
+        const stance = opt.stance === 'strike' ? 'strike' : 'guard';
+        this.roundRaidFinale[player.key] = stance;
+        feedback = stance === 'strike'
+          ? `⚔️ 你已舉劍衝鋒！本回合將以【${player.raidPower} + 2】戰力猛攻魔龍！`
+          : `🛡️ 你穩健舉盾應戰！將以【${player.raidPower}】戰力支援團隊！`;
+        this.historyLogs.push(`[R${this.round}] 🐉 ${player.name} 決戰姿態：${stance}`);
+        break;
+      }
+
       default: {
         feedback = `🍵 你冷靜地觀察了大家一輪，等待下一回合展開。`;
         break;
@@ -632,6 +1402,19 @@ class GameEngine {
     }
 
     const story = this.getStory();
+
+    if (story.mode === 'minority_3') {
+      return this.nextMinorityRound(story);
+    }
+    if (story.mode === 'scam_line') {
+      return this.nextScamLineRound(story);
+    }
+    if (story.mode === 'apple_banana') {
+      return this.nextAppleBananaRound(story);
+    }
+    if (story.mode === 'trpg_raid') {
+      return this.nextTrpgRaidRound(story);
+    }
 
     // 結算剛剛這回合的公共事件
     if (this.roundPendingFakes.length > 0) {
@@ -769,6 +1552,442 @@ class GameEngine {
     return { ok: true, ended: true };
   }
 
+  // 3陣營少數決專屬回合結算與結局判定
+  nextMinorityRound(story) {
+    const teams = story.minorityTeams || [];
+    // 結算偷窺
+    if (this.roundPendingPeeks && this.roundPendingPeeks.length > 0) {
+      this.roundPendingPeeks.forEach(({ inspector, target }) => {
+        const inspPlayer = this.players[inspector];
+        const targetPlayer = this.players[target];
+        if (!inspPlayer || !targetPlayer) return;
+        let msg = '';
+        if (targetPlayer.shieldedRound === this.round) {
+          msg = `🌫️【第 ${this.round} 回合偷窺結果】「${targetPlayer.name}」本回合使用了隱身煙霧彈，無法看穿他的意向！`;
+        } else {
+          const team = teams.find(t => t.id === targetPlayer.minorityChoice);
+          msg = team
+            ? `🔍【第 ${this.round} 回合偷窺結果】「${targetPlayer.name}」目前選擇了：【${team.name}】！`
+            : `🔍【第 ${this.round} 回合偷窺結果】「${targetPlayer.name}」目前尚未選擇任何陣營！`;
+        }
+        inspPlayer.pendingInspectResult = msg;
+        inspPlayer.personalLog.push(msg);
+      });
+      this.roundPendingPeeks = [];
+    }
+
+    if (this.round < story.maxRounds) {
+      // 統計本回合公開人數（隱身者不計入）
+      const counts = {};
+      teams.forEach(t => { counts[t.id] = 0; });
+      let hiddenCount = 0;
+      Object.values(this.players).forEach(p => {
+        if (p.shieldedRound === this.round) {
+          hiddenCount++;
+        } else if (p.minorityChoice && counts[p.minorityChoice] !== undefined) {
+          counts[p.minorityChoice]++;
+        }
+      });
+      const hiddenTip = hiddenCount > 0 ? `（另有 ${hiddenCount} 人隱身未計入）` : '';
+      const summaryLine = this.round === 3
+        ? `🌪️【第 3 回合暴風雪掩護】目前僅知某派系人數領先，精確人數暫時保密！${hiddenTip}`
+        : `📊【第 ${this.round} 回合匿名意向統計】${teams.map(t => `${t.name}: ${counts[t.id]} 人`).join(' ｜ ')} ${hiddenTip}`;
+      this.publicFeed.push(summaryLine);
+
+      this.round++;
+      this.publicFeed.push(`🔔 進入第 ${this.round} 回合！快看看剛出爐的人數統計繼續互騙吧！`);
+      this.assignRoundDataForAll();
+      this.touch();
+      return { ok: true, ended: false, round: this.round };
+    }
+
+    // 第 6 回合最終結算：人數最少（且 >= 1 人）的陣營獲勝！
+    this.phase = 'ended';
+    const finalCounts = {};
+    teams.forEach(t => { finalCounts[t.id] = 0; });
+    Object.values(this.players).forEach(p => {
+      // 若到最後一刻都還沒選，隨機分配一隊避免逃避
+      if (!p.minorityChoice && teams.length > 0) {
+        p.minorityChoice = teams[Math.floor(Math.random() * teams.length)].id;
+      }
+      if (p.minorityChoice && finalCounts[p.minorityChoice] !== undefined) {
+        finalCounts[p.minorityChoice]++;
+      }
+    });
+
+    const nonZero = teams.filter(t => finalCounts[t.id] > 0);
+    let minCount = Infinity;
+    nonZero.forEach(t => { if (finalCounts[t.id] < minCount) minCount = finalCounts[t.id]; });
+    const winners = nonZero.filter(t => finalCounts[t.id] === minCount);
+    const statLine = teams.map(t => `${t.name} (${finalCounts[t.id]}人)`).join(' vs ');
+
+    if (winners.length === teams.length && teams.length > 1) {
+      this.winnerFaction = 'tie';
+      this.winnerSummary = `🤝【三強平手局！】${statLine} — 所有陣營人數完全相同，無人獨贏！快重置再開一局分高下！`;
+    } else {
+      const winnerNames = winners.map(w => w.name).join('、');
+      this.winnerFaction = 'minority';
+      this.winnerSummary = `🏆【少數決勝利！${winnerNames} 獲勝！】最終開牌：${statLine}！恭喜少數派以 ${minCount} 人成功逆襲！`;
+    }
+    this.publicFeed.push(this.winnerSummary);
+    this.touch();
+    return { ok: true, ended: true };
+  }
+
+  // Scam Line 詐騙熱線回合結算與結局判定
+  nextScamLineRound(story) {
+    const scams = this.roundPendingScams || [];
+    Object.values(this.players).forEach(p => {
+      if (p.shieldedRound === this.round) {
+        p.lastScamSummary = '📵 開啟了防詐拒接';
+      } else {
+        p.lastScamSummary = '🍵 觀望未撥出或未拒接';
+      }
+    });
+    if (scams.length === 0) {
+      this.publicFeed.push(`📵【第 ${this.round} 回合結算】本回合大家都在防詐觀望，沒有任何電話接通！`);
+    } else {
+      scams.forEach(({ senderKey, targetKey, card }) => {
+        const sender = this.players[senderKey];
+        const target = this.players[targetKey];
+        if (!sender || !target) return;
+        const isBlocked = target.shieldedRound === this.round;
+        if (card === 'gold') {
+          sender.lastScamSummary = `👑 撥打黃金真心卡給 ${target.name}`;
+          if (!isBlocked) {
+            sender.scamScore += 40;
+            target.scamScore += 40;
+            this.publicFeed.push(`👑【黃金真心連線！】${sender.name} 撥給 ${target.name} 稀有黃金真心卡，雙方各狂賺 +40 分！`);
+            this.historyLogs.push(`[R${this.round}] 👑 ${sender.name} -> ${target.name} 黃金真心 (+40/+40)`);
+          } else {
+            this.publicFeed.push(`📵【痛失黃金真心】${sender.name} 撥給 ${target.name} 黃金真心卡，但對方拒接（+0 分）！`);
+          }
+        } else if (card === 'real') {
+          sender.lastScamSummary = `💎 撥打真心卡給 ${target.name}`;
+          if (!isBlocked) {
+            sender.scamScore += 25;
+            target.scamScore += 25;
+            this.publicFeed.push(`💎【真心連線成功】${sender.name} 撥給 ${target.name} 真心卡，對方接聽！雙方各 +25 分！`);
+            this.historyLogs.push(`[R${this.round}] 💎 ${sender.name} -> ${target.name} 真心成功 (+25/+25)`);
+          } else {
+            this.publicFeed.push(`📵【錯過真心】${sender.name} 撥給 ${target.name} 真心卡，但對方開啟防詐拒接（雙方 +0 分）！`);
+            this.historyLogs.push(`[R${this.round}] 📵 ${sender.name} -> ${target.name} 真心被拒接`);
+          }
+        } else {
+          sender.lastScamSummary = `💣 撥打陷阱卡給 ${target.name}`;
+          if (!isBlocked) {
+            sender.scamScore += 30;
+            target.scamScore -= 40;
+            this.publicFeed.push(`💣【詐騙得逞！】${sender.name} 成功用陷阱卡騙倒 ${target.name}！${sender.name} +30 分，${target.name} -40 分！`);
+            this.historyLogs.push(`[R${this.round}] 💣 ${sender.name} -> ${target.name} 詐騙成功 (+30/-40)`);
+          } else {
+            sender.scamScore -= 20;
+            this.publicFeed.push(`🛡️【防詐反殺！】${sender.name} 想用陷阱卡騙 ${target.name}，結果被拒接抓包！${sender.name} 反扣 -20 分！`);
+            this.historyLogs.push(`[R${this.round}] 🛡️ ${sender.name} -> ${target.name} 詐騙被拒接反殺 (-20)`);
+          }
+        }
+      });
+    }
+    this.roundPendingScams = [];
+
+    const ranked = Object.values(this.players).sort((a, b) => b.scamScore - a.scamScore);
+    const boardLine = ranked.map(p => `${p.name}(${p.scamScore}分)`).join('、');
+
+    if (this.round < story.maxRounds) {
+      this.publicFeed.push(`💰【第 ${this.round} 回合積分榜】${boardLine}`);
+      this.round++;
+      this.publicFeed.push(`🔔 進入第 ${this.round} 回合！重新發牌中…看看誰的話最不能信！`);
+      this.assignRoundDataForAll();
+      this.touch();
+      return { ok: true, ended: false, round: this.round };
+    }
+
+    this.phase = 'ended';
+    const maxScore = ranked[0] ? ranked[0].scamScore : 100;
+    const winners = ranked.filter(p => p.scamScore === maxScore);
+    const winnerNames = winners.map(w => w.name).join('、');
+    this.winnerFaction = 'scam_line';
+    this.winnerSummary = `🏆【詐騙熱線結算！${winnerNames} 以 ${maxScore} 分奪冠！】最終積分：${boardLine}`;
+    this.publicFeed.push(this.winnerSummary);
+    this.touch();
+    return { ok: true, ended: true };
+  }
+
+  // 紅蘋果 vs 黃香蕉少數派回合結算與結局判定
+  nextAppleBananaRound(story) {
+    const allPlayers = Object.values(this.players);
+    let countA = 0;
+    let countB = 0;
+    allPlayers.forEach(p => {
+      if (p.abChoice === 'A') countA++;
+      else if (p.abChoice === 'B') countB++;
+    });
+
+    if (countA > 0 && countB > 0 && countA !== countB) {
+      const winChoice = countA < countB ? 'A' : 'B';
+      const winLabel = winChoice === 'A' ? '🍎 紅蘋果' : '🍌 黃香蕉';
+      const baseReward = this.round === 4 ? 2 : 1;
+      allPlayers.forEach(p => {
+        p.lastAbChoice = p.abChoice;
+        if (p.abChoice === winChoice) {
+          const gain = p.abDoubleActive ? baseReward * 2 : baseReward;
+          p.abWins += gain;
+        } else if (p.abChoice && p.abDoubleActive) {
+          p.abWins -= 1;
+        }
+      });
+      this.publicFeed.push(`⚖️【第 ${this.round} 回合開牌】🍎 紅蘋果 ${countA} 人 vs 🍌 黃香蕉 ${countB} 人 → 少數派【${winLabel}】全體 +${baseReward} 勝場！`);
+      this.historyLogs.push(`[R${this.round}] ⚖️ 蘋果 ${countA} vs 香蕉 ${countB} -> ${winLabel} 勝(+${baseReward})`);
+    } else {
+      allPlayers.forEach(p => { p.lastAbChoice = p.abChoice; });
+      this.publicFeed.push(`🤝【第 ${this.round} 回合開牌】🍎 紅蘋果 ${countA} 人 vs 🍌 黃香蕉 ${countB} 人 → 未分出嚴格少數派，本回合無人得分！`);
+      this.historyLogs.push(`[R${this.round}] 🤝 蘋果 ${countA} vs 香蕉 ${countB} -> 無人得分`);
+    }
+    this.roundPendingAB = {};
+
+    const ranked = [...allPlayers].sort((a, b) => b.abWins - a.abWins);
+    const boardLine = ranked.map(p => `${p.name}(${p.abWins}勝)`).join('、');
+
+    if (this.round < story.maxRounds) {
+      this.publicFeed.push(`🏅【第 ${this.round} 回合勝場榜】${boardLine}`);
+      this.round++;
+      this.publicFeed.push(`🔔 進入第 ${this.round} 回合！${this.round === 3 ? '⚡ 本回合起解鎖「雙倍押注」一次！' : '繼續用話術騙大家選同一邊吧！'}`);
+      this.assignRoundDataForAll();
+      this.touch();
+      return { ok: true, ended: false, round: this.round };
+    }
+
+    this.phase = 'ended';
+    const maxWins = ranked[0] ? ranked[0].abWins : 0;
+    const winners = ranked.filter(p => p.abWins === maxWins);
+    const winnerNames = winners.map(w => w.name).join('、');
+    this.winnerFaction = 'apple_banana';
+    this.winnerSummary = `🏆【蘋果香蕉少數派結算！${winnerNames} 以 ${maxWins} 勝稱王！】最終戰績：${boardLine}`;
+    this.publicFeed.push(this.winnerSummary);
+    this.touch();
+    return { ok: true, ended: true };
+  }
+
+  // TRPG 分路打怪 + 山中小屋道具事件 + 2人暗殺者 + 終極屠龍結算
+  nextTrpgRaidRound(story) {
+    const allPlayers = Object.values(this.players);
+    const alive = allPlayers.filter(p => !p.eliminated);
+    const blessedSet = new Set(Object.values(this.roundRaidBlessings || {}));
+    const hardShift = this.difficulty === 'hard' ? -0.10 : 0;
+    const eventRateShift = (this.roundRaidEvent && this.roundRaidEvent.rateShift ? this.roundRaidEvent.rateShift : 0) + hardShift;
+
+    const tryProtectFromHarm = (victim) => {
+      if (!victim) return false;
+      if (blessedSet.has(victim.key)) {
+        this.publicFeed.push(`👻【靈界守護顯靈】「${victim.name}」原本將遭遇危機，但亡靈隊友的祝福替他擋下了一劫！`);
+        return true;
+      }
+      const pIdx = (victim.raidItems || []).indexOf('potion');
+      if (pIdx !== -1) {
+        victim.raidItems.splice(pIdx, 1);
+        this.publicFeed.push(`💊【治療藥水自動發動】「${victim.name}」在千鈞一髮之際喝下治療藥水，免疫了受傷／死亡！`);
+        return true;
+      }
+      return false;
+    };
+
+    if (this.round < story.maxRounds) {
+      const votes = this.roundRaidVotes || {};
+      const routes = [
+        { id: 'forest', name: '🌲 迷霧森林' },
+        { id: 'volcano', name: '🔥 熔岩峽谷' },
+        { id: 'mansion', name: '🏚️ 荒野廢棄古宅' }
+      ];
+
+      let anyAction = false;
+      routes.forEach(rt => {
+        const teamKeys = Object.keys(votes).filter(k => {
+          const v = votes[k];
+          const p = this.players[k];
+          return v && v.route === rt.id && p && !p.eliminated && p.stunnedUntilRound !== this.round;
+        });
+        if (teamKeys.length === 0) return;
+        anyAction = true;
+
+        // 檢查雙人出任務暗殺：剛好 2 人且其中有人發動暗殺
+        const assassinKey = teamKeys.length === 2
+          ? teamKeys.find(k => votes[k].assassinate && this.players[k].secretMission === 'assassin')
+          : null;
+
+        if (assassinKey) {
+          const victimKey = teamKeys.find(k => k !== assassinKey);
+          const assassin = this.players[assassinKey];
+          const victim = this.players[victimKey];
+          if (victim) {
+            victim.eliminated = true;
+            assassin.assassinKills += 1;
+            this.publicFeed.push(`💀【任務離奇失聯】本回合僅 2 人前往【${rt.name}】，「${victim.name}」在半途遇害身亡，該路線任務中斷！`);
+            this.historyLogs.push(`[R${this.round}] 🗡️ ${assassin.name} 於 ${rt.name} 暗殺 ${victim.name}（累積 ${assassin.assassinKills} 殺）`);
+          }
+          return;
+        }
+
+        // 團員裝備越好，成功率越高
+        const avgEquip = teamKeys.reduce((s, k) => s + this.players[k].raidPower, 0) / teamKeys.length;
+        if (rt.id === 'forest') {
+          const winRate = Math.min(0.95, Math.max(0.20, 0.70 + avgEquip * 0.04 + teamKeys.length * 0.02 + eventRateShift));
+          if (Math.random() < winRate) {
+            this.raidTeamBonus += 2;
+            const bonusPotions = [];
+            teamKeys.forEach(k => {
+              this.players[k].raidPower += 1;
+              if (Math.random() < 0.30) {
+                this.players[k].raidItems.push('potion');
+                bonusPotions.push(this.players[k].name);
+              }
+            });
+            const potionMsg = bonusPotions.length > 0 ? `，${bonusPotions.join('、')} 額外撿到💊治療藥水` : '';
+            this.publicFeed.push(`🌲【森林討伐成功】${teamKeys.length} 名隊員（均裝 Lv.${avgEquip.toFixed(1)}，勝率 ${Math.round(winRate * 100)}%）凱旋歸來！隊員裝備 +1、團隊加成 +2${potionMsg}！`);
+            this.historyLogs.push(`[R${this.round}] 🌲 迷霧森林成功（${teamKeys.length}人）`);
+          } else {
+            const victim = this.players[teamKeys[Math.floor(Math.random() * teamKeys.length)]];
+            if (!tryProtectFromHarm(victim)) {
+              if (victim) victim.stunnedUntilRound = this.round + 1;
+              this.publicFeed.push(`🤕【森林遭遇埋伏】前往迷霧森林的隊伍失利！「${victim ? victim.name : '隊員'}」受傷，下回合不能動 1 輪！`);
+              this.historyLogs.push(`[R${this.round}] 🤕 迷霧森林失敗，${victim ? victim.name : '?'} 受傷不能動`);
+            }
+          }
+        } else if (rt.id === 'volcano') {
+          const winRate = Math.min(0.90, Math.max(0.15, 0.35 + avgEquip * 0.06 + teamKeys.length * 0.03 + eventRateShift));
+          if (Math.random() < winRate) {
+            this.raidTeamBonus += 2;
+            this.dragonHp = Math.max(0, this.dragonHp - 15);
+            teamKeys.forEach(k => { this.players[k].raidPower += 2; });
+            this.publicFeed.push(`🔥【熔岩峽谷大捷】${teamKeys.length} 名勇士（均裝 Lv.${avgEquip.toFixed(1)}，勝率 ${Math.round(winRate * 100)}%）斬殺精英怪！裝備 +2、團隊 +2、魔龍 -15 HP（剩 ${this.dragonHp}）！`);
+            this.historyLogs.push(`[R${this.round}] 🔥 熔岩峽谷成功（魔龍HP ${this.dragonHp}）`);
+          } else {
+            const victim = this.players[teamKeys[Math.floor(Math.random() * teamKeys.length)]];
+            if (!tryProtectFromHarm(victim) && victim) {
+              if (Math.random() < 0.5) {
+                victim.eliminated = true;
+                this.publicFeed.push(`💀【熔岩峽谷慘敗】精英怪狂暴反撲，前往峽谷的「${victim.name}」不幸陣亡出局！`);
+                this.historyLogs.push(`[R${this.round}] 💀 熔岩峽谷失敗，${victim.name} 陣亡`);
+              } else {
+                victim.stunnedUntilRound = this.round + 1;
+                this.publicFeed.push(`🤕【熔岩峽谷重傷】前往峽谷的「${victim.name}」逃出但重傷，下回合不能動 1 輪！`);
+                this.historyLogs.push(`[R${this.round}] 🤕 熔岩峽谷失敗，${victim.name} 重傷不能動`);
+              }
+            }
+          }
+        } else {
+          // 🏚️ 荒野廢棄古宅（山中小屋尋寶／預兆）
+          const winRate = Math.min(0.95, Math.max(0.25, 0.75 + avgEquip * 0.03 + eventRateShift));
+          if (Math.random() < winRate) {
+            const finds = [];
+            teamKeys.forEach(k => {
+              const p = this.players[k];
+              const roll = Math.random();
+              if (roll < 0.30) {
+                p.raidItems.push('potion');
+                finds.push(`${p.name} 撿到【💊 治療藥水】`);
+              } else if (roll < 0.58) {
+                p.raidItems.push('crystal');
+                finds.push(`${p.name} 撿到【🔮 真實水晶球】`);
+              } else if (roll < 0.82) {
+                p.raidPower += 2;
+                finds.push(`${p.name} 拾獲【🗡️ 聖劍殘片(裝備+2)】`);
+              } else {
+                this.raidOmenCount += 1;
+                this.raidTeamBonus += 2;
+                finds.push(`${p.name} 發現【👁️ 古宅預兆(團隊+2)】`);
+              }
+            });
+            this.publicFeed.push(`🏚️【古宅探索收穫】${finds.join('、')}！`);
+            if (this.raidOmenCount >= 3 && this.raidOmenCount % 3 === 0) {
+              this.publicFeed.push(`👁️【預兆共鳴】古宅已累積 ${this.raidOmenCount} 個預兆！魔龍在遠處發出震耳欲聾的咆哮…`);
+            }
+            this.historyLogs.push(`[R${this.round}] 🏚️ 古宅探索：${finds.join('、')}`);
+          } else {
+            const victim = this.players[teamKeys[Math.floor(Math.random() * teamKeys.length)]];
+            if (!tryProtectFromHarm(victim)) {
+              if (victim) victim.stunnedUntilRound = this.round + 1;
+              this.publicFeed.push(`👻【古宅鬼影驚嚇】「${victim ? victim.name : '隊員'}」觸發古宅機關，嚇得下回合不能動 1 輪！`);
+              this.historyLogs.push(`[R${this.round}] 👻 古宅機關，${victim ? victim.name : '?'} 不能動`);
+            }
+          }
+        }
+      });
+
+      if (!anyAction) {
+        this.publicFeed.push(`⛺【第 ${this.round} 回合報告】本回合無人出征，大家都在營地鍛造裝備！`);
+      }
+
+      this.roundRaidVotes = {};
+      this.roundRaidSabotage = 0;
+      this.roundRaidBlessings = {};
+
+      const stillAlive = allPlayers.filter(p => !p.eliminated);
+      if (stillAlive.length === 0) {
+        this.phase = 'ended';
+        this.winnerFaction = 'trpg_dragon';
+        this.winnerSummary = `🐉【全隊團滅！黃金魔龍獲勝！】冒險者在半路上已全數陣亡，無人能挑戰魔龍！`;
+        this.publicFeed.push(this.winnerSummary);
+        this.touch();
+        return { ok: true, ended: true };
+      }
+
+      // 抽取下一回合山中小屋全場突發事件
+      const raidEventsPool = [
+        { name: '🌟 旅人營火的祝福', desc: '全場存活者裝備 +1！', rateShift: 0, onStart: () => { stillAlive.forEach(p => { p.raidPower += 1; }); } },
+        { name: '🌫️ 荒野濃霧籠罩', desc: '本回合所有路線出征勝率 -10%！', rateShift: -0.10 },
+        { name: '🍀 幸運四葉草之風', desc: '本回合所有路線出征勝率 +10%！', rateShift: 0.10 },
+        { name: '💎 龍脈結晶共鳴', desc: '團隊加成 +1！魔龍似乎焦躁不安…', rateShift: 0, onStart: () => { this.raidTeamBonus += 1; } },
+        { name: '🦇 幽靈蝙蝠盤旋', desc: '山中小屋氣氛詭異，小心身邊的同伴！', rateShift: 0 }
+      ];
+      const nextEv = raidEventsPool[Math.floor(Math.random() * raidEventsPool.length)];
+      if (nextEv.onStart) nextEv.onStart();
+      this.roundRaidEvent = { name: nextEv.name, desc: nextEv.desc, rateShift: nextEv.rateShift };
+
+      this.round++;
+      this.publicFeed.push(`🔔 進入第 ${this.round} 回合！存活 ${stillAlive.length}/${allPlayers.length} 人、魔龍 HP ${this.dragonHp}｜⚡事件【${nextEv.name}】：${nextEv.desc}`);
+      this.assignRoundDataForAll();
+      this.touch();
+      return { ok: true, ended: false, round: this.round };
+    }
+
+    // R12 終極屠龍結算
+    this.phase = 'ended';
+    const activeFighters = alive.filter(p => p.stunnedUntilRound !== this.round);
+    const totalDamage = activeFighters.reduce((s, p) => {
+      const strikeBonus = this.roundRaidFinale[p.key] === 'strike' ? 2 : 0;
+      return s + p.raidPower + strikeBonus;
+    }, 0) + this.raidTeamBonus;
+
+    const isHard = this.difficulty === 'hard';
+    const dragonThreshold = isHard
+      ? Math.max(allPlayers.length * 14, Math.round(this.dragonHp * 1.15))
+      : Math.max(allPlayers.length * 10, Math.round(this.dragonHp * 0.9));
+    const dragonSlain = activeFighters.length > 0 && totalDamage >= dragonThreshold;
+    const assassinWinners = alive.filter(p => p.secretMission === 'assassin' && p.assassinKills >= 2);
+
+    if (dragonSlain && assassinWinners.length > 0) {
+      const aNames = assassinWinners.map(a => a.name).join('、');
+      const heroNames = alive.filter(p => !assassinWinners.includes(p)).map(p => p.name).join('、');
+      this.winnerFaction = 'trpg_joint';
+      this.winnerSummary = `🏆🗡️【共同勝利！屠龍成功且暗殺者達標！】總輸出 ${totalDamage} 擊殺魔龍（門檻 ${dragonThreshold}）！屠龍者【${heroNames}】與 2 殺暗殺者【${aNames}】共同獲勝！`;
+    } else if (dragonSlain) {
+      const survivorNames = alive.map(p => p.name).join('、');
+      this.winnerFaction = 'trpg_team';
+      this.winnerSummary = `🏆【屠龍成功！冒險團隊全體獲勝！】總輸出 ${totalDamage} 擊潰黃金魔龍（門檻 ${dragonThreshold}）！生還英雄：${survivorNames}`;
+    } else if (assassinWinners.length > 0) {
+      const aNames = assassinWinners.map(a => a.name).join('、');
+      this.winnerFaction = 'trpg_secret';
+      this.winnerSummary = `🗡️【暗殺者任務勝利！】雖然團隊屠龍失敗（輸出 ${totalDamage} / 門檻 ${dragonThreshold}），但暗殺者【${aNames}】殺滿 2 人且存活至終局，單獨獲勝！`;
+    } else {
+      this.winnerFaction = 'trpg_dragon';
+      this.winnerSummary = `🐉【屠龍失敗！黃金魔龍獲勝！】最終總輸出 ${totalDamage} 未達擊殺門檻（需 ${dragonThreshold}），且無人達成暗殺任務！`;
+    }
+
+    this.publicFeed.push(this.winnerSummary);
+    this.touch();
+    return { ok: true, ended: true };
+  }
+
   finishGame(forcedWinner = null, forcedSummary = '') {
     const story = this.getStory();
     this.phase = 'ended';
@@ -896,21 +2115,68 @@ class GameEngine {
         : null
     };
 
-    // 若遊戲已結束，公開所有真相與誰跳槽了！
+    // 若遊戲已結束，公開所有真相與誰跳槽了（特殊模式則公開對應分數/勝場/陣營）！
     if (this.phase === 'ended') {
       const sc = this.secretCase;
-      const secretCaseText = sc ? `【${sc.who}】在【${sc.when}】於【${sc.where}】【${sc.what}】` : '';
+      const isMinority = story.mode === 'minority_3';
+      const isScamLine = story.mode === 'scam_line';
+      const isAB = story.mode === 'apple_banana';
+      const isRaid = story.mode === 'trpg_raid';
+      const teams = story.minorityTeams || [];
+      let secretCaseText = sc ? `【${sc.who}】在【${sc.when}】於【${sc.where}】【${sc.what}】` : '';
+      if (isMinority) secretCaseText = '人少者勝（3 陣營少數決）';
+      else if (isScamLine) secretCaseText = '詐騙熱線積分戰（最高分獲勝）';
+      else if (isAB) secretCaseText = '紅蘋果 vs 黃香蕉（累積最多勝場獲勝）';
+      else if (isRaid) secretCaseText = `TRPG 荒野屠龍冒險（團隊加成 +${this.raidTeamBonus} / 魔龍剩餘 HP ${this.dragonHp}）`;
+
       state.ending = {
         winnerFaction: this.winnerFaction,
         winnerSummary: this.winnerSummary,
         puzzleAnswer: secretCaseText,
         defectionCount: this.defectionCount,
-        revealPlayers: Object.values(this.players).map(p => ({
-          name: p.name,
-          initialFaction: story.factions[p.initialFaction].emoji + ' ' + story.factions[p.initialFaction].name,
-          finalFaction: story.factions[p.faction].emoji + ' ' + story.factions[p.faction].name,
-          defected: p.defected
-        })),
+        revealPlayers: Object.values(this.players).map(p => {
+          if (isMinority) {
+            const team = teams.find(t => t.id === p.minorityChoice);
+            return {
+              name: p.name,
+              initialFaction: team ? team.name : '未選',
+              finalFaction: team ? team.name : '未選',
+              defected: false
+            };
+          }
+          if (isScamLine) {
+            return {
+              name: p.name,
+              initialFaction: '起始 100 分',
+              finalFaction: `最終 ${p.scamScore} 分`,
+              defected: false
+            };
+          }
+          if (isAB) {
+            return {
+              name: p.name,
+              initialFaction: '0 勝',
+              finalFaction: `累積 ${p.abWins} 勝`,
+              defected: false
+            };
+          }
+          if (isRaid) {
+            const roleLabel = p.secretMission === 'assassin' ? `🗡️ 暗殺者（${p.assassinKills}殺）` : '⚔️ 冒險隊員';
+            const statusLabel = p.eliminated ? `💀 陣亡（Lv.${p.raidPower}）` : `❤️ 存活（Lv.${p.raidPower}）`;
+            return {
+              name: p.name,
+              initialFaction: roleLabel,
+              finalFaction: statusLabel,
+              defected: p.secretMission === 'assassin'
+            };
+          }
+          return {
+            name: p.name,
+            initialFaction: story.factions[p.initialFaction].emoji + ' ' + story.factions[p.initialFaction].name,
+            finalFaction: story.factions[p.faction].emoji + ' ' + story.factions[p.faction].name,
+            defected: p.defected
+          };
+        }),
         historyLogs: this.historyLogs
       };
     }
@@ -928,6 +2194,7 @@ class GameEngine {
       ok: true,
       phase: this.phase,
       storyId: this.storyId,
+      difficulty: this.difficulty || 'normal',
       stories: Object.values(STORIES).map(s => ({
         id: s.id,
         title: s.title,
