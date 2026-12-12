@@ -193,8 +193,12 @@ class GameEngine {
       // 組合本回合選項：基本選項 + 依機率出現的稀有/隱藏選項
       const options = [...(roundCfg.actions || [])].map(opt => ({ ...opt, isRare: false }));
       (roundCfg.rareActions || []).forEach(rare => {
+        const isDefect = ['defect_to_evil', 'defect_to_good', 'defect_toggle'].includes(rare.type);
+        if (isDefect && (p.defected || this.defectionCount >= this.getMaxDefectionsAllowed())) {
+          return; // 每人限跳1次，且全場達跳槽上限就不再刷出
+        }
         const factionOk = rare.allowedFaction === 'any' || rare.allowedFaction === p.faction;
-        if (factionOk && Math.random() <= (rare.chance || 0.5)) {
+        if (factionOk && Math.random() <= (rare.chance || 0.2)) {
           options.push({ ...rare, isRare: true });
         }
       });
@@ -230,12 +234,13 @@ class GameEngine {
     // 處理各類型行動
     switch (opt.type) {
       case 'clue': {
+        const counts = this.getCurrentFactionCounts();
         const bonusPool = [
-          `${NPCS.luhou.emoji}【${NPCS.luhou.name}】悄悄拉住你：「再跟你說一個秘密，剛剛好像有人刻意避開了冷凍櫃…」`,
-          `${NPCS.cow.emoji}【${NPCS.cow.name}】夢囈：「呼…我只確定我們今天的密碼肯定跟『${story.puzzleAnswer.slice(0, 2)}』還有『${story.puzzleAnswer.slice(2)}』有關…」`,
-          `${NPCS.jerry.emoji}【${NPCS.jerry.name}】：「別跟別人說，我用半顆酪梨換來的情報：目前團隊裡有 ${this.getCurrentFactionCounts().evil} 位潛伏在暗處的人！」`,
-          `${NPCS.dove.emoji}【${NPCS.dove.name}】：「氣味護身符感應到線索！這題 4 位數密碼是【${story.puzzleAnswer}】！」`,
-          `${NPCS.functional.emoji}【${NPCS.functional.name}】難得沒有已讀不回，傳來四個字：「${story.puzzleAnswer}？」後立刻消失。`
+          `${NPCS.luhou.emoji}【${NPCS.luhou.name}】悄悄拉住你：「別跟別人說，我用酒杯反光數了一下，目前暗處潛伏著 ${counts.evil} 位敵對陣營的人！」`,
+          `${NPCS.cow.emoji}【${NPCS.cow.name}】夢囈：「呼…密碼有好幾段，第 1 回合一定拼不出來，耐心等到第 5～6 回合集齊大家的線索再說…ZZZ」`,
+          `${NPCS.jerry.emoji}【${NPCS.jerry.name}】：「剛才我聞到有人身上有神祕氣味，大家討論時記得互相查驗身分確認立場！」`,
+          `${NPCS.dove.emoji}【${NPCS.dove.name}】：「氣味護身符感應報告：這場遊戲開局至今，全場一共發生過 ${this.defectionCount} 次【陣營跳槽】！」`,
+          `${NPCS.functional.emoji}【${NPCS.functional.name}】依然已讀不回你的問題，只在狀態欄留下一個「🔒 需要集齊多段碎片才能解開」的提示。`
         ];
         const picked = bonusPool[Math.floor(Math.random() * bonusPool.length)];
         feedback = `🔎 搜查成功！獲得額外私密情報：\n${picked}`;
@@ -273,6 +278,10 @@ class GameEngine {
       case 'defect_to_evil':
       case 'defect_to_good':
       case 'defect_toggle': {
+        if (player.defected || this.defectionCount >= this.getMaxDefectionsAllowed()) {
+          feedback = `🎭 你試圖改變立場，但命運已鎖定，本局無法再次跳槽！`;
+          break;
+        }
         const prev = player.faction;
         let next = prev;
         if (opt.type === 'defect_to_evil') next = 'evil';
@@ -295,7 +304,7 @@ class GameEngine {
 
       case 'unlock': {
         const cleanCode = String(inputCode || '').trim();
-        if (!cleanCode) return { ok: false, error: '請輸入 4 位數密碼再送出！' };
+        if (!cleanCode) return { ok: false, error: '請輸入密碼再送出！' };
         if (cleanCode === story.puzzleAnswer) {
           if (!this.puzzleUnlocked) {
             this.puzzleUnlocked = true;
@@ -414,6 +423,11 @@ class GameEngine {
       else evil++;
     });
     return { good, evil };
+  }
+
+  // 全場最多允許跳槽次數（5人以下最多1次，6人以上最多2次）
+  getMaxDefectionsAllowed() {
+    return Object.keys(this.players).length <= 5 ? 1 : 2;
   }
 
   // 取得單一玩家的即時狀態（嚴格保護其他人隱私 & 故事 2 隱藏內鬼）
