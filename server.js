@@ -223,6 +223,12 @@ const server = http.createServer(async (req, res) => {
     return sendGameJson(result.ok ? 200 : 400, result);
   }
 
+  if (pathname === '/api/game/admin/set-max-rounds' && method === 'POST') {
+    const body = await getRequestBody(req);
+    const result = gameEngine.setMaxRounds(body.authKey, body.maxRounds);
+    return sendGameJson(result.ok ? 200 : 400, result);
+  }
+
   if (pathname === '/api/game/admin/start' && method === 'POST') {
     const body = await getRequestBody(req);
     const result = gameEngine.startGame(body.authKey);

@@ -79,6 +79,9 @@
         <div class="id-teammates" id="idTeammates" style="display:none;"></div>
       </div>
 
+      <!-- 視覺化陣營人數統計看板（蘋果香蕉 / 聖誕少數決專用） -->
+      <div class="card-panel" id="visualStatsBox" style="display:none; background:rgba(26,32,44,0.9); border:1px solid rgba(255,255,255,0.16);"></div>
+
       <!-- 本回合專屬秘密情報 -->
       <div class="card-panel secret-clues-panel">
         <h3>📩 你的本回合專屬情報（請勿讓別人偷看手機！）</h3>
@@ -196,6 +199,16 @@
             <div id="adminDifficultyRow" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
               <button type="button" class="admin-story-btn" data-diff="normal" id="btnDiffNormal">🌿 標準合作（輕鬆派對）</button>
               <button type="button" class="admin-story-btn" data-diff="hard" id="btnDiffHard">🔥 硬核挑戰（高壓高風險）</button>
+            </div>
+          </div>
+          <div id="adminMaxRoundsWrap" style="margin-top:12px; display:none;">
+            <h4>⏱️ 回合數設定（僅大廳可切換・適用 蘋果香蕉 / 聖誕少數決）</h4>
+            <div id="adminMaxRoundsRow" style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+              <button type="button" class="admin-story-btn admin-round-btn" data-rounds="4">4 回合</button>
+              <button type="button" class="admin-story-btn admin-round-btn" data-rounds="6">6 回合</button>
+              <button type="button" class="admin-story-btn admin-round-btn" data-rounds="8">8 回合</button>
+              <button type="button" class="admin-story-btn admin-round-btn" data-rounds="10">10 回合</button>
+              <button type="button" class="admin-story-btn admin-round-btn" data-rounds="12">12 回合</button>
             </div>
           </div>
         </div>

@@ -29,6 +29,7 @@ class GameEngine {
   resetToLobby(storyId = 'wagyu_mystery') {
     const validStoryId = STORIES[storyId] ? storyId : 'wagyu_mystery';
     if (!this.difficulty) this.difficulty = 'normal';
+    this.customMaxRounds = null;
     this.phase = 'lobby'; // 'lobby' | 'playing' | 'ended'
     this.storyId = validStoryId;
     this.round = 0;
@@ -52,6 +53,8 @@ class GameEngine {
     this.roundScamAnswers = {};
     this.roundScamPasses = {};
     this.roundPendingAB = {};
+    this.lastMinorityStats = null;
+    this.lastABStats = null;
     this.raidTeamBonus = 0;
     this.dragonHp = 100;
     this.raidOmenCount = 0;
@@ -164,8 +167,35 @@ class GameEngine {
       return { ok: false, error: '請先重置回大廳再切換新劇本！' };
     }
     this.storyId = storyId;
+    this.customMaxRounds = null;
     this.touch();
     return { ok: true, story: this.getStory() };
+  }
+
+  // 取得目前劇本實際總回合數
+  getEffectiveMaxRounds(story) {
+    if ((story.mode === 'minority_3' || story.mode === 'apple_banana') && this.customMaxRounds) {
+      return this.customMaxRounds;
+    }
+    return story.maxRounds;
+  }
+
+  // 主持人自訂回合數 (僅大廳且適用 3陣營少數決 / 蘋果香蕉)
+  setMaxRounds(authKey, maxRounds) {
+    if (!ADMIN_KEYS.includes(authKey)) {
+      return { ok: false, error: '僅限主持人密碼可設定回合數！' };
+    }
+    if (this.phase !== 'lobby') {
+      return { ok: false, error: '請先重置回大廳再設定回合數！' };
+    }
+    const story = this.getStory();
+    if (story.mode !== 'minority_3' && story.mode !== 'apple_banana') {
+      return { ok: false, error: '僅「蘋果 vs 香蕉」與「聖誕少數決」支援自訂回合數！' };
+    }
+    const n = Math.max(3, Math.min(12, parseInt(maxRounds, 10) || story.maxRounds));
+    this.customMaxRounds = n;
+    this.touch();
+    return { ok: true, maxRounds: n };
   }
 
   // 主持人切換難度 (大廳狀態下: 'normal' | 'hard')
@@ -215,6 +245,8 @@ class GameEngine {
     this.roundScamAnswers = {};
     this.roundScamPasses = {};
     this.roundPendingAB = {};
+    this.lastMinorityStats = null;
+    this.lastABStats = null;
     this.raidTeamBonus = 0;
     this.dragonHp = 100;
     this.raidOmenCount = 0;
@@ -480,14 +512,14 @@ class GameEngine {
 
       const options = teams.map(t => ({
         id: `minority_pick_${t.id}`,
-        label: `${this.round >= story.maxRounds ? '🔒【最終鎖定】加入：' : '📝 選擇 / 切換至：'}${t.name}`,
+        label: `${this.round >= this.getEffectiveMaxRounds(story) ? '🔒【最終鎖定】加入：' : '📝 選擇 / 切換至：'}${t.name}`,
         type: 'pick_minority',
         teamId: t.id,
         isRare: false,
         desc: t.desc
       }));
 
-      if (this.round >= 2 && this.round < story.maxRounds) {
+      if (this.round >= 2 && this.round < this.getEffectiveMaxRounds(story)) {
         if ((p.inspectCount || 0) < 1) {
           options.push({
             id: 'minority_peek',
@@ -1270,7 +1302,7 @@ class GameEngine {
         const team = (story.minorityTeams || []).find(t => t.id === opt.teamId);
         if (!team) return { ok: false, error: '無效的陣營選項！' };
         player.minorityChoice = team.id;
-        feedback = this.round >= story.maxRounds
+        feedback = this.round >= this.getEffectiveMaxRounds(story)
           ? `🔒【最終鎖定】你已將最終站隊鎖定為【${team.name}】！開牌時刻即將來臨…`
           : `📝 你已暫時將意向切換至【${team.name}】！小心別被別人猜出來囉！`;
         this.historyLogs.push(`[R${this.round}] 📝 ${player.name} 選擇意向：${team.name}`);
@@ -1675,7 +1707,7 @@ class GameEngine {
       this.roundPendingPeeks = [];
     }
 
-    if (this.round < story.maxRounds) {
+    if (this.round < this.getEffectiveMaxRounds(story)) {
       // 統計本回合公開人數（隱身者不計入）
       const counts = {};
       teams.forEach(t => { counts[t.id] = 0; });
@@ -1692,6 +1724,17 @@ class GameEngine {
         ? `🌪️【第 3 回合暴風雪掩護】目前僅知某派系人數領先，精確人數暫時保密！${hiddenTip}`
         : `📊【第 ${this.round} 回合匿名意向統計】${teams.map(t => `${t.name}: ${counts[t.id]} 人`).join(' ｜ ')} ${hiddenTip}`;
       this.publicFeed.push(summaryLine);
+      this.lastMinorityStats = {
+        title: `📊 第 ${this.round} 回合各陣營人數統計`,
+        round: this.round,
+        masked: this.round === 3,
+        hiddenCount,
+        items: teams.map((t, idx) => ({
+          name: t.name,
+          count: counts[t.id],
+          color: ['#E53E3E', '#D69E2E', '#38A169'][idx % 3]
+        }))
+      };
 
       this.round++;
       this.publicFeed.push(`🔔 進入第 ${this.round} 回合！快看看剛出爐的人數統計繼續互騙吧！`);
@@ -1855,11 +1898,21 @@ class GameEngine {
       this.historyLogs.push(`[R${this.round}] 🤝 蘋果 ${countA} vs 香蕉 ${countB} -> 無人得分`);
     }
     this.roundPendingAB = {};
+    this.lastABStats = {
+      title: `📊 第 ${this.round} 回合開牌人數統計`,
+      round: this.round,
+      masked: false,
+      hiddenCount: 0,
+      items: [
+        { name: '🍎 紅蘋果', count: countA, color: '#E53E3E' },
+        { name: '🍌 黃香蕉', count: countB, color: '#D69E2E' }
+      ]
+    };
 
     const ranked = [...allPlayers].sort((a, b) => b.abWins - a.abWins);
     const boardLine = ranked.map(p => `${p.name}(${p.abWins}勝)`).join('、');
 
-    if (this.round < story.maxRounds) {
+    if (this.round < this.getEffectiveMaxRounds(story)) {
       this.publicFeed.push(`🏅【第 ${this.round} 回合勝場榜】${boardLine}`);
       this.round++;
       this.publicFeed.push(`🔔 進入第 ${this.round} 回合！${this.round === 3 ? '⚡ 本回合起解鎖「雙倍押注」一次！' : '繼續用話術騙大家選同一邊吧！'}`);
@@ -2162,7 +2215,7 @@ class GameEngine {
       phase: this.phase,
       updatedAt: this.updatedAt,
       round: this.round,
-      maxRounds: story.maxRounds,
+      maxRounds: this.getEffectiveMaxRounds(story),
       puzzleUnlocked: this.puzzleUnlocked,
       story: {
         id: story.id,
@@ -2292,6 +2345,10 @@ class GameEngine {
       };
     }
 
+    if (story.mode === 'minority_3') state.visualStats = this.lastMinorityStats || null;
+    else if (story.mode === 'apple_banana') state.visualStats = this.lastABStats || null;
+    else state.visualStats = null;
+
     return state;
   }
 
@@ -2313,7 +2370,7 @@ class GameEngine {
         emoji: s.emoji
       })),
       round: this.round,
-      maxRounds: story.maxRounds,
+      maxRounds: this.getEffectiveMaxRounds(story),
       puzzleUnlocked: this.puzzleUnlocked,
       puzzleAnswer: this.secretCase ? `${this.secretCase.who} / ${this.secretCase.when} / ${this.secretCase.where} / ${this.secretCase.what}` : '尚未開局',
       defectionCount: this.defectionCount,

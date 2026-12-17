@@ -190,6 +190,42 @@ function renderGameState(state) {
       matesBox.style.display = 'none';
     }
 
+    // 視覺化陣營人數統計看板（蘋果香蕉 / 聖誕少數決專用）
+    const vsBox = document.getElementById('visualStatsBox');
+    if (vsBox) {
+      const vs = state.visualStats;
+      if (!vs || !vs.items) {
+        vsBox.style.display = 'none';
+      } else if (vs.masked) {
+        vsBox.style.display = 'block';
+        vsBox.innerHTML = `
+          <h3 style="margin-bottom:8px;">${escapeHtml(vs.title)}</h3>
+          <div style="padding:12px; border-radius:10px; background:rgba(255,255,255,0.06); text-align:center; color:#F6E05E; font-weight:700;">
+            🌪️ 暴風雪掩護中！本輪精確人數暫時保密${vs.hiddenCount > 0 ? `（另有 ${vs.hiddenCount} 人隱身）` : ''}
+          </div>
+        `;
+      } else {
+        vsBox.style.display = 'block';
+        const total = vs.items.reduce((s, it) => s + it.count, 0) || 1;
+        const cardsHtml = vs.items.map(it => {
+          const pct = Math.round((it.count / total) * 100);
+          return `
+            <div style="flex:1; min-width:110px; background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.14); border-radius:12px; padding:10px 12px;">
+              <div style="font-size:0.9rem; font-weight:700; margin-bottom:4px;">${escapeHtml(it.name)}</div>
+              <div style="font-size:1.65rem; font-weight:900; color:#FFF; line-height:1.1;">${it.count} <span style="font-size:0.85rem; font-weight:500; opacity:0.8;">人</span></div>
+              <div style="margin-top:8px; height:8px; border-radius:999px; background:rgba(255,255,255,0.12); overflow:hidden;">
+                <div style="width:${pct}%; height:100%; background:${it.color || '#4299E1'}; border-radius:999px; transition:width 0.3s;"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        vsBox.innerHTML = `
+          <h3 style="margin-bottom:10px;">${escapeHtml(vs.title)}${vs.hiddenCount > 0 ? ` <small style="color:#A0AEC0;">(另有 ${vs.hiddenCount} 人隱身)</small>` : ''}</h3>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">${cardsHtml}</div>
+        `;
+      }
+    }
+
     // 本回合情報
     const cluesList = document.getElementById('myCluesList');
     cluesList.innerHTML = (me.currentClues || [])
@@ -480,6 +516,21 @@ async function loadAdminState() {
       btnDiffHard.disabled = data.phase !== 'lobby';
       btnDiffNormal.onclick = () => adminCommand('/api/game/admin/set-difficulty', { difficulty: 'normal' });
       btnDiffHard.onclick = () => adminCommand('/api/game/admin/set-difficulty', { difficulty: 'hard' });
+    }
+
+    // 自訂回合數按鈕（僅對 蘋果香蕉 / 聖誕少數決 顯示）
+    const roundsWrap = document.getElementById('adminMaxRoundsWrap');
+    const supportsCustomRounds = ['london_ripper', 'santa_chaos'].includes(data.storyId);
+    if (roundsWrap) {
+      roundsWrap.style.display = supportsCustomRounds ? 'block' : 'none';
+      if (supportsCustomRounds) {
+        roundsWrap.querySelectorAll('.admin-round-btn').forEach(btn => {
+          const rVal = Number(btn.getAttribute('data-rounds'));
+          btn.classList.toggle('active', data.maxRounds === rVal);
+          btn.disabled = data.phase !== 'lobby';
+          btn.onclick = () => adminCommand('/api/game/admin/set-max-rounds', { maxRounds: rVal });
+        });
+      }
     }
 
     // 玩家名單 (預設防爆雷不顯示陣營與跳槽狀態)
