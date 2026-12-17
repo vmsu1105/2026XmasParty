@@ -587,7 +587,6 @@ class GameEngine {
 
     allPlayers.forEach(p => {
       const incoming = scams.filter(s => s.targetKey === p.key);
-      const blockOnCooldown = p.shieldedRound === this.round - 1 && this.round > 1;
 
       if (incoming.length === 0) {
         p.currentClues = [
@@ -613,9 +612,7 @@ class GameEngine {
         const clues = [
           `💰【目前積分】你現在有 ${p.scamScore} 分`,
           `📲【來電顯示！】第 ${this.round} 回合有 ${incoming.length} 通電話打給你：來自【${callerNames}】！`,
-          blockOnCooldown
-            ? `⚠️【拒接冷卻中】你上回合剛開過拒接，本回合無法全部拒接，請挑選「1 通」電話接聽（+10 分）！`
-            : `🤔 現場談判看看！本回合你只能「✅ 選擇接聽其中 1 通（你 +10 / 對方 +30）」，或「📵 全部拒接（不讓對方賺分）」！`
+          `🤔 現場談判看看！本回合你只能「✅ 選擇接聽其中 1 通（你 +10 / 對方 +30）」，或「📵 全部拒接（雙方 +0 分，不讓對方賺分）」！`
         ];
 
         const options = incoming.map(s => {
@@ -630,15 +627,13 @@ class GameEngine {
             desc: `選擇接聽 ${sName} 的來電！${incoming.length > 1 ? '（其他未選的來電將顯示佔線未接通）' : ''}`
           };
         });
-        if (!blockOnCooldown) {
-          options.push({
-            id: 'scam_reject',
-            label: `📵 全部拒接！（雙方 +0 分・下輪冷卻）`,
-            type: 'scam_reject',
-            needsTarget: false,
-            desc: '一通都不接，卡住所有打給你的人不讓他們賺 +30 分！（不可連續兩回合使用）'
-          });
-        }
+        options.push({
+          id: 'scam_reject',
+          label: `📵 全部拒接！（雙方 +0 分・不讓對方賺分）`,
+          type: 'scam_reject',
+          needsTarget: false,
+          desc: '一通都不接，卡住所有打給你的人不讓他們賺 +30 分！'
+        });
 
         p.currentClues = clues;
         p.currentOptions = options;
@@ -1378,9 +1373,6 @@ class GameEngine {
 
       case 'scam_reject':
       case 'scam_block': {
-        if (player.shieldedRound === this.round - 1 && this.round > 1) {
-          return { ok: false, error: '不可連續兩回合拒接來電！本回合請選擇接聽一通電話！' };
-        }
         this.roundScamAnswers[player.key] = { mode: 'reject_all' };
         player.shieldedRound = this.round;
         feedback = `📵 已選擇「全部拒接」！本回合打給你的人都將無法賺取分數！`;

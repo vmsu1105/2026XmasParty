@@ -6,6 +6,7 @@ let myName = localStorage.getItem('xmas_game_player_name') || '';
 let adminAuthKey = '';
 let hideSpoilers = true;
 let lastRenderedSignature = '';
+let lastOptionsSignature = '';
 let pendingOption = null;
 let lastFeedbackText = '';
 let currentCasePools = null;
@@ -105,6 +106,8 @@ function renderGameState(state) {
 
   // 1. 大廳階段
   if (state.phase === 'lobby') {
+    lastOptionsSignature = '';
+    pendingOption = null;
     lobbySec.style.display = 'flex';
     playingSec.style.display = 'none';
     endingSec.style.display = 'none';
@@ -193,47 +196,53 @@ function renderGameState(state) {
       .map(c => `<div class="clue-bubble">${escapeHtml(c)}</div>`)
       .join('');
 
-    // 行動選項 vs 已行動完成 vs 小黑屋觀戰
+    // 行動選項 vs 已行動完成 vs 小黑屋觀戰（僅在自己的選項/回合/階段真正改變時重繪，避免別人操作打斷選單！）
     const optList = document.getElementById('actionOptionsList');
     const extraBox = document.getElementById('actionExtraBox');
     const doneBox = document.getElementById('actedDoneBox');
     const elimBox = document.getElementById('eliminatedBanner');
+    const myOptionsSig = `${state.round}_${me.actedThisRound}_${me.eliminated}_${JSON.stringify(me.currentOptions || [])}`;
 
-    if (me.eliminated && (!me.currentOptions || me.currentOptions.length === 0 || me.actedThisRound)) {
-      optList.style.display = 'none';
-      extraBox.style.display = 'none';
-      doneBox.style.display = me.actedThisRound ? 'block' : 'none';
-      if (me.actedThisRound) {
-        document.getElementById('lastActionFeedback').textContent = lastFeedbackText || '你已完成本回合選擇！';
-      }
-      if (elimBox) elimBox.style.display = 'block';
-    } else if (me.actedThisRound) {
-      optList.style.display = 'none';
-      extraBox.style.display = 'none';
-      if (elimBox) elimBox.style.display = 'none';
-      doneBox.style.display = 'block';
-      document.getElementById('lastActionFeedback').textContent = lastFeedbackText || '你已完成本回合選擇，請靜待回合結算！';
-    } else {
-      pendingOption = null;
-      optList.style.display = 'flex';
-      extraBox.style.display = 'none';
-      doneBox.style.display = 'none';
-      if (elimBox) elimBox.style.display = 'none';
+    if (myOptionsSig !== lastOptionsSignature) {
+      lastOptionsSignature = myOptionsSig;
+      if (me.eliminated && (!me.currentOptions || me.currentOptions.length === 0 || me.actedThisRound)) {
+        pendingOption = null;
+        optList.style.display = 'none';
+        extraBox.style.display = 'none';
+        doneBox.style.display = me.actedThisRound ? 'block' : 'none';
+        if (me.actedThisRound) {
+          document.getElementById('lastActionFeedback').textContent = lastFeedbackText || '你已完成本回合選擇！';
+        }
+        if (elimBox) elimBox.style.display = 'block';
+      } else if (me.actedThisRound) {
+        pendingOption = null;
+        optList.style.display = 'none';
+        extraBox.style.display = 'none';
+        if (elimBox) elimBox.style.display = 'none';
+        doneBox.style.display = 'block';
+        document.getElementById('lastActionFeedback').textContent = lastFeedbackText || '你已完成本回合選擇，請靜待回合結算！';
+      } else {
+        pendingOption = null;
+        optList.style.display = 'flex';
+        extraBox.style.display = 'none';
+        doneBox.style.display = 'none';
+        if (elimBox) elimBox.style.display = 'none';
 
-      optList.innerHTML = (me.currentOptions || []).map(opt => `
-        <button type="button" class="option-btn ${opt.isRare ? 'is-rare' : ''}" data-opt-id="${escapeHtml(opt.id)}">
-          <div class="opt-title">${escapeHtml(opt.label)}</div>
-          <div class="opt-desc">${escapeHtml(opt.desc || '')}</div>
-        </button>
-      `).join('');
+        optList.innerHTML = (me.currentOptions || []).map(opt => `
+          <button type="button" class="option-btn ${opt.isRare ? 'is-rare' : ''}" data-opt-id="${escapeHtml(opt.id)}">
+            <div class="opt-title">${escapeHtml(opt.label)}</div>
+            <div class="opt-desc">${escapeHtml(opt.desc || '')}</div>
+          </button>
+        `).join('');
 
-      optList.querySelectorAll('.option-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const optId = btn.getAttribute('data-opt-id');
-          const opt = me.currentOptions.find(o => o.id === optId);
-          if (opt) handleOptionClick(opt, state.playersList);
+        optList.querySelectorAll('.option-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const optId = btn.getAttribute('data-opt-id');
+            const opt = me.currentOptions.find(o => o.id === optId);
+            if (opt) handleOptionClick(opt, state.playersList);
+          });
         });
-      });
+      }
     }
 
     // 全場公共情報板
@@ -361,6 +370,7 @@ async function submitPlayerAction(actionId, targetKey, guess) {
     if (res.ok && data.ok) {
       lastFeedbackText = data.feedback;
       lastRenderedSignature = '';
+      lastOptionsSignature = '';
       showToast('✅ 行動送出成功！');
       syncGameState();
     } else {
