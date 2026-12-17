@@ -605,26 +605,29 @@ class GameEngine {
           `💰【目前積分】你現在有 ${p.scamScore} 分`,
           `📲【來電顯示！】第 ${this.round} 回合有 ${incoming.length} 通電話打給你：來自【${callerNames}】！`,
           blockOnCooldown
-            ? `⚠️【防詐冷卻中】你上回合剛開過拒接，本回合無法連續拒接，只能接聽來電！`
-            : `🤔 現場聽聽【${callerNames}】怎麼說！你要「✅ 接聽」還是「📵 拒接（若對方打陷阱卡將反扣對方 20 分）」？`
+            ? `⚠️【防詐冷卻中】你上回合剛開過拒接，本回合無法全部拒接，請挑選「1 通」電話接聽！`
+            : `🤔 現場聽聽【${callerNames}】怎麼說！本回合你只能「✅ 選擇接聽其中 1 通」，或「📵 全部拒接（抓陷阱卡反扣對方 20 分）」！`
         ];
 
-        const options = [
-          {
-            id: 'scam_accept',
-            label: `✅ 接聽來自【${callerNames}】的電話`,
-            type: 'scam_accept',
+        const options = incoming.map(s => {
+          const sender = this.players[s.senderKey];
+          const sName = sender ? sender.name : s.senderKey;
+          return {
+            id: `scam_accept_${s.senderKey}`,
+            label: `✅ 接聽【${sName}】的電話（限接 1 通）`,
+            type: 'scam_accept_one',
+            senderKey: s.senderKey,
             needsTarget: false,
-            desc: '接聽本回合打給你的電話！（真心卡雙方加分，陷阱卡會被扣分！）'
-          }
-        ];
+            desc: `選擇接聽 ${sName} 的來電！${incoming.length > 1 ? '（其他未選的來電將顯示佔線未接通）' : ''}`
+          };
+        });
         if (!blockOnCooldown) {
           options.push({
             id: 'scam_reject',
-            label: `📵 拒接來電！（保護本回合・下輪冷卻）`,
+            label: `📵 全部拒接！（保護本回合・下輪冷卻）`,
             type: 'scam_reject',
             needsTarget: false,
-            desc: '拒接所有來電：若對方送陷阱卡，對方反扣 20 分！（不可連續兩回合拒接）'
+            desc: '一通都不接：若有人對你送陷阱卡，對方反扣 20 分！（不可連續兩回合使用）'
           });
         }
 
@@ -1352,22 +1355,23 @@ class GameEngine {
         break;
       }
 
-      case 'scam_accept': {
-        this.roundScamAnswers[player.key] = 'accept';
-        feedback = `✅ 你已選擇「接聽」本回合打給你的電話！靜候結算揭曉對方送什麼卡！`;
-        this.historyLogs.push(`[R${this.round}] ✅ ${player.name} 選擇接聽來電`);
+      case 'scam_accept_one': {
+        const caller = this.players[opt.senderKey];
+        this.roundScamAnswers[player.key] = { mode: 'accept_one', senderKey: opt.senderKey };
+        feedback = `✅ 你已選擇接聽【${caller ? caller.name : opt.senderKey}】的電話！（其餘來電將顯示佔線未接通）`;
+        this.historyLogs.push(`[R${this.round}] ✅ ${player.name} 選擇接聽 ${caller ? caller.name : opt.senderKey}`);
         break;
       }
 
       case 'scam_reject':
       case 'scam_block': {
         if (player.shieldedRound === this.round - 1 && this.round > 1) {
-          return { ok: false, error: '不可連續兩回合拒接來電！本回合請選擇接聽電話！' };
+          return { ok: false, error: '不可連續兩回合拒接來電！本回合請選擇接聽一通電話！' };
         }
-        this.roundScamAnswers[player.key] = 'reject';
+        this.roundScamAnswers[player.key] = { mode: 'reject_all' };
         player.shieldedRound = this.round;
-        feedback = `📵 已選擇「拒接來電」！若對方對你打陷阱卡將被反扣 20 分！`;
-        this.historyLogs.push(`[R${this.round}] 📵 ${player.name} 選擇拒接來電`);
+        feedback = `📵 已選擇「全部拒接」！若有人對你打陷阱卡將被反扣 20 分！`;
+        this.historyLogs.push(`[R${this.round}] 📵 ${player.name} 選擇全部拒接`);
         break;
       }
 
@@ -1739,10 +1743,14 @@ class GameEngine {
 
     const scams = this.roundPendingScams || [];
     Object.values(this.players).forEach(p => {
-      if (this.roundScamAnswers[p.key] === 'reject') {
-        p.lastScamSummary = '📵 拒接了來電';
+      const ans = this.roundScamAnswers[p.key];
+      if (ans && ans.mode === 'reject_all') {
+        p.lastScamSummary = '📵 全部拒接了來電';
+      } else if (ans && ans.mode === 'accept_one') {
+        const c = this.players[ans.senderKey];
+        p.lastScamSummary = `✅ 接聽了 ${c ? c.name : ans.senderKey} 的來電`;
       } else {
-        p.lastScamSummary = '🍵 接聽或觀望';
+        p.lastScamSummary = '🍵 觀望或自動接聽';
       }
     });
     if (scams.length === 0) {
@@ -1752,7 +1760,14 @@ class GameEngine {
         const sender = this.players[senderKey];
         const target = this.players[targetKey];
         if (!sender || !target) return;
-        const isBlocked = this.roundScamAnswers[target.key] === 'reject';
+        const ans = this.roundScamAnswers[target.key];
+        const isBusy = ans && ans.mode === 'accept_one' && ans.senderKey !== senderKey;
+        if (isBusy) {
+          this.publicFeed.push(`📵【佔線未接】${sender.name} 撥給 ${target.name}，但對方正在跟別人講電話（雙方 +0 分）！`);
+          this.historyLogs.push(`[R${this.round}] 📵 ${sender.name} -> ${target.name} 佔線未接`);
+          return;
+        }
+        const isBlocked = ans && ans.mode === 'reject_all';
         if (card === 'gold') {
           sender.lastScamSummary = `👑 撥打黃金真心卡給 ${target.name}`;
           if (!isBlocked) {
