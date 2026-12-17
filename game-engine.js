@@ -390,7 +390,7 @@ class GameEngine {
     }
 
     if (story.mode === 'apple_banana') {
-      this.worldEvent = { id: 'apple_banana', name: '🍎🍌 蘋果香蕉少數派', desc: '每回合秘密選擇紅蘋果或黃香蕉，人數嚴格較少的一方全體 +1 勝場！R3 起可用一次雙倍押注（勝+2 / 敗-1）！' };
+      this.worldEvent = { id: 'apple_banana', name: '🔪🕵️ 開膛手 vs 警長少數派', desc: '每回合秘密站邊「開膛手」或「警長」，人數嚴格較少的一方全體 +1 勝場！R3 起可用一次雙倍押注！' };
       this.secretCase = null;
       this.roundPendingScams = [];
       this.roundPendingAB = {};
@@ -685,31 +685,31 @@ class GameEngine {
       p.abChoice = null;
       p.abDoubleActive = false;
 
-      const isDoubleRound = this.round === 4;
+      const isDoubleRound = this.round % 3 === 0;
       const clues = [
         `🏆【目前勝場】你已累積 ${p.abWins} 勝（全場最高：${topWins} 勝）`,
         isDoubleRound
-          ? `🔥【第 4 回合・霧夜加碼】本回合少數派基礎獎勵直接翻倍（+2 勝）！開雙倍押注贏了直接 +4 勝！`
-          : `⚖️【規則提醒】每回合嚴格少數的一邊全體 +1 勝！平手則無人得分。`,
+          ? `🔥【第 ${this.round} 回合・每 3 回合分數加倍！】本回合少數派基礎獎勵直接翻倍（+2 勝）！開雙倍押注贏了直接 +4 勝！`
+          : `⚖️【規則提醒】每回合嚴格少數的一邊全體 +1 勝（每 3 回合加倍為 +2 勝）！平手則無人得分。`,
         roundCfg.flavor ? `📢 ${roundCfg.flavor}` : `💬 觀察大家眼神與話術，猜猜這回合哪邊人會比較少？`
       ];
 
       const options = [
         {
           id: 'ab_pick_A',
-          label: '🍎 選擇【紅蘋果】',
+          label: '🔪 站邊【開膛手】',
           type: 'pick_ab',
           choice: 'A',
           isDouble: false,
-          desc: '若本回合紅蘋果人數嚴格少於黃香蕉，獲得 +1 勝場！'
+          desc: '若本回合選擇開膛手的人數嚴格少於警長，獲得 +1 勝場！'
         },
         {
           id: 'ab_pick_B',
-          label: '🍌 選擇【黃香蕉】',
+          label: '🕵️ 站邊【警長】',
           type: 'pick_ab',
           choice: 'B',
           isDouble: false,
-          desc: '若本回合黃香蕉人數嚴格少於紅蘋果，獲得 +1 勝場！'
+          desc: '若本回合選擇警長的人數嚴格少於開膛手，獲得 +1 勝場！'
         }
       ];
 
@@ -717,21 +717,21 @@ class GameEngine {
         options.push(
           {
             id: 'ab_double_A',
-            label: '⚡【整場限 1 次】雙倍押注 🍎 紅蘋果（勝 +2 / 敗 -1）',
+            label: '⚡【整場限 1 次】雙倍押注 🔪 開膛手（勝 +2 / 敗 -1）',
             type: 'pick_ab',
             choice: 'A',
             isDouble: true,
             isRare: true,
-            desc: '賭紅蘋果是少數派！贏了 +2 勝，輸了倒扣 1 勝！'
+            desc: '賭開膛手是少數派！贏了 +2 勝，輸了倒扣 1 勝！'
           },
           {
             id: 'ab_double_B',
-            label: '⚡【整場限 1 次】雙倍押注 🍌 黃香蕉（勝 +2 / 敗 -1）',
+            label: '⚡【整場限 1 次】雙倍押注 🕵️ 警長（勝 +2 / 敗 -1）',
             type: 'pick_ab',
             choice: 'B',
             isDouble: true,
             isRare: true,
-            desc: '賭黃香蕉是少數派！贏了 +2 勝，輸了倒扣 1 勝！'
+            desc: '賭警長是少數派！贏了 +2 勝，輸了倒扣 1 勝！'
           }
         );
       }
@@ -739,7 +739,7 @@ class GameEngine {
       if (this.round >= 2 && !p.abPeekUsed) {
         options.push({
           id: 'ab_peek',
-          label: '🕵️【免費・限 1 次】偷窺一位玩家上回合選蘋果還是香蕉',
+          label: '🔎【免費・限 1 次】偷窺一位玩家上回合站開膛手還是警長',
           type: 'ab_peek',
           needsTarget: true,
           isRare: true,
@@ -1380,8 +1380,8 @@ class GameEngine {
         if (!target || target.key === player.key) return { ok: false, error: '請選擇一位其他玩家偷窺！' };
         player.abPeekUsed = true;
         player.currentOptions = player.currentOptions.filter(o => o.id !== 'ab_peek');
-        const prev = target.lastAbChoice === 'A' ? '🍎 紅蘋果' : (target.lastAbChoice === 'B' ? '🍌 黃香蕉' : '未選擇');
-        feedback = `🕵️【免費偷窺結果】「${target.name}」上回合選了：【${prev}】！（你本回合仍可繼續選擇蘋果或香蕉！）`;
+        const prev = target.lastAbChoice === 'A' ? '🔪 開膛手' : (target.lastAbChoice === 'B' ? '🕵️ 警長' : '未選擇');
+        feedback = `🔎【免費偷窺結果】「${target.name}」上回合站了：【${prev}】！（你本回合仍可繼續選擇！）`;
         player.personalLog.push(feedback);
         this.touch();
         return { ok: true, feedback };
@@ -1421,7 +1421,7 @@ class GameEngine {
         const choice = opt.choice === 'B' ? 'B' : 'A';
         player.abChoice = choice;
         this.roundPendingAB[player.key] = choice;
-        const choiceLabel = choice === 'A' ? '🍎 紅蘋果' : '🍌 黃香蕉';
+        const choiceLabel = choice === 'A' ? '🔪 開膛手' : '🕵️ 警長';
         if (opt.isDouble && !player.abDoubleUsed) {
           player.abDoubleUsed = true;
           player.abDoubleActive = true;
@@ -1879,8 +1879,8 @@ class GameEngine {
 
     if (countA > 0 && countB > 0 && countA !== countB) {
       const winChoice = countA < countB ? 'A' : 'B';
-      const winLabel = winChoice === 'A' ? '🍎 紅蘋果' : '🍌 黃香蕉';
-      const baseReward = this.round === 4 ? 2 : 1;
+      const winLabel = winChoice === 'A' ? '🔪 開膛手' : '🕵️ 警長';
+      const baseReward = this.round % 3 === 0 ? 2 : 1;
       allPlayers.forEach(p => {
         p.lastAbChoice = p.abChoice;
         if (p.abChoice === winChoice) {
@@ -1890,12 +1890,12 @@ class GameEngine {
           p.abWins -= 1;
         }
       });
-      this.publicFeed.push(`⚖️【第 ${this.round} 回合開牌】🍎 紅蘋果 ${countA} 人 vs 🍌 黃香蕉 ${countB} 人 → 少數派【${winLabel}】全體 +${baseReward} 勝場！`);
-      this.historyLogs.push(`[R${this.round}] ⚖️ 蘋果 ${countA} vs 香蕉 ${countB} -> ${winLabel} 勝(+${baseReward})`);
+      this.publicFeed.push(`⚖️【第 ${this.round} 回合開牌】🔪 開膛手 ${countA} 人 vs 🕵️ 警長 ${countB} 人 → 少數派【${winLabel}】全體 +${baseReward} 勝場！`);
+      this.historyLogs.push(`[R${this.round}] ⚖️ 開膛手 ${countA} vs 警長 ${countB} -> ${winLabel} 勝(+${baseReward})`);
     } else {
       allPlayers.forEach(p => { p.lastAbChoice = p.abChoice; });
-      this.publicFeed.push(`🤝【第 ${this.round} 回合開牌】🍎 紅蘋果 ${countA} 人 vs 🍌 黃香蕉 ${countB} 人 → 未分出嚴格少數派，本回合無人得分！`);
-      this.historyLogs.push(`[R${this.round}] 🤝 蘋果 ${countA} vs 香蕉 ${countB} -> 無人得分`);
+      this.publicFeed.push(`🤝【第 ${this.round} 回合開牌】🔪 開膛手 ${countA} 人 vs 🕵️ 警長 ${countB} 人 → 未分出嚴格少數派，本回合無人得分！`);
+      this.historyLogs.push(`[R${this.round}] 🤝 開膛手 ${countA} vs 警長 ${countB} -> 無人得分`);
     }
     this.roundPendingAB = {};
     this.lastABStats = {
@@ -1904,8 +1904,8 @@ class GameEngine {
       masked: false,
       hiddenCount: 0,
       items: [
-        { name: '🍎 紅蘋果', count: countA, color: '#E53E3E' },
-        { name: '🍌 黃香蕉', count: countB, color: '#D69E2E' }
+        { name: '🔪 開膛手', count: countA, color: '#E53E3E' },
+        { name: '🕵️ 警長', count: countB, color: '#3182CE' }
       ]
     };
 
@@ -1915,7 +1915,8 @@ class GameEngine {
     if (this.round < this.getEffectiveMaxRounds(story)) {
       this.publicFeed.push(`🏅【第 ${this.round} 回合勝場榜】${boardLine}`);
       this.round++;
-      this.publicFeed.push(`🔔 進入第 ${this.round} 回合！${this.round === 3 ? '⚡ 本回合起解鎖「雙倍押注」一次！' : '繼續用話術騙大家選同一邊吧！'}`);
+      const nextIsDouble = this.round % 3 === 0;
+      this.publicFeed.push(`🔔 進入第 ${this.round} 回合！${nextIsDouble ? '🔥【每 3 回合加倍！】本回合少數派基礎獎勵 +2 勝場！' : (this.round === 2 ? '繼續用話術騙大家選同一邊吧！' : '繼續用話術騙大家選同一邊吧！')}`);
       this.assignRoundDataForAll();
       this.touch();
       return { ok: true, ended: false, round: this.round };
@@ -1926,7 +1927,7 @@ class GameEngine {
     const winners = ranked.filter(p => p.abWins === maxWins);
     const winnerNames = winners.map(w => w.name).join('、');
     this.winnerFaction = 'apple_banana';
-    this.winnerSummary = `🏆【蘋果香蕉少數派結算！${winnerNames} 以 ${maxWins} 勝稱王！】最終戰績：${boardLine}`;
+    this.winnerSummary = `🏆【開膛手 vs 警長少數派結算！${winnerNames} 以 ${maxWins} 勝稱王！】最終戰績：${boardLine}`;
     this.publicFeed.push(this.winnerSummary);
     this.touch();
     return { ok: true, ended: true };
@@ -2290,7 +2291,7 @@ class GameEngine {
       let secretCaseText = sc ? `【${sc.who}】在【${sc.when}】於【${sc.where}】【${sc.what}】` : '';
       if (isMinority) secretCaseText = '人少者勝（3 陣營少數決）';
       else if (isScamLine) secretCaseText = '詐騙熱線積分戰（最高分獲勝）';
-      else if (isAB) secretCaseText = '紅蘋果 vs 黃香蕉（累積最多勝場獲勝）';
+      else if (isAB) secretCaseText = '開膛手 vs 警長（累積最多勝場獲勝）';
       else if (isRaid) secretCaseText = `TRPG 荒野屠龍冒險（團隊加成 +${this.raidTeamBonus} / 魔龍剩餘 HP ${this.dragonHp}）`;
 
       state.ending = {
