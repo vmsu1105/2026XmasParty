@@ -595,17 +595,6 @@ class GameEngine {
         }
       ];
 
-      if (this.round >= 2 && !p.scamTraceUsed) {
-        options.push({
-          id: 'scam_trace',
-          label: '🕵️【免費・限 1 次】調閱一位玩家上回合的通話紀錄',
-          type: 'scam_trace',
-          needsTarget: true,
-          isRare: true,
-          desc: '不消耗本回合出牌機會！立即查看對方上回合打了真心卡、陷阱卡還是拒接！'
-        });
-      }
-
       p.currentClues = clues;
       p.currentOptions = options;
       p.personalLog.push(`--- 第 ${this.round} 回合（目前 ${p.scamScore} 分）---`);
@@ -686,30 +675,32 @@ class GameEngine {
       p.abDoubleActive = false;
 
       const isDoubleRound = this.round % 3 === 0;
+      const baseReward = isDoubleRound ? 2 : 1;
+      const doubleReward = baseReward * 2;
       const clues = [
         `🏆【目前勝場】你已累積 ${p.abWins} 勝（全場最高：${topWins} 勝）`,
         isDoubleRound
-          ? `🔥【第 ${this.round} 回合・每 3 回合分數加倍！】本回合少數派基礎獎勵直接翻倍（+2 勝）！開雙倍押注贏了直接 +4 勝！`
-          : `⚖️【規則提醒】每回合嚴格少數的一邊全體 +1 勝（每 3 回合加倍為 +2 勝）！平手則無人得分。`,
+          ? `🔥【第 ${this.round} 回合・3 的倍數加倍！】本回合少數派直接 +2 勝（一般選錯不扣分）！若開雙倍押注贏了 +4 勝、輸了 -1 勝！`
+          : `⚖️【規則提醒】一般回合少數派 +1 勝（每 3 回合加倍為 +2 勝，一般選錯不扣分）！`,
         roundCfg.flavor ? `📢 ${roundCfg.flavor}` : `💬 觀察大家眼神與話術，猜猜這回合哪邊人會比較少？`
       ];
 
       const options = [
         {
           id: 'ab_pick_A',
-          label: '🔪 站邊【開膛手】',
+          label: `🔪 站邊【開膛手】${isDoubleRound ? '（🔥 勝 +2）' : '（勝 +1）'}`,
           type: 'pick_ab',
           choice: 'A',
           isDouble: false,
-          desc: '若本回合選擇開膛手的人數嚴格少於警長，獲得 +1 勝場！'
+          desc: `若本回合選擇開膛手的人數嚴格少於警長，獲得 +${baseReward} 勝場！（選錯不扣分）`
         },
         {
           id: 'ab_pick_B',
-          label: '🕵️ 站邊【警長】',
+          label: `🕵️ 站邊【警長】${isDoubleRound ? '（🔥 勝 +2）' : '（勝 +1）'}`,
           type: 'pick_ab',
           choice: 'B',
           isDouble: false,
-          desc: '若本回合選擇警長的人數嚴格少於開膛手，獲得 +1 勝場！'
+          desc: `若本回合選擇警長的人數嚴格少於開膛手，獲得 +${baseReward} 勝場！（選錯不扣分）`
         }
       ];
 
@@ -717,34 +708,23 @@ class GameEngine {
         options.push(
           {
             id: 'ab_double_A',
-            label: '⚡【整場限 1 次】雙倍押注 🔪 開膛手（勝 +2 / 敗 -1）',
+            label: `⚡【整場限 1 次】雙倍押注 🔪 開膛手（勝 +${doubleReward} / 敗 -1）`,
             type: 'pick_ab',
             choice: 'A',
             isDouble: true,
             isRare: true,
-            desc: '賭開膛手是少數派！贏了 +2 勝，輸了倒扣 1 勝！'
+            desc: `賭開膛手是少數派！贏了 +${doubleReward} 勝，輸了倒扣 1 勝！`
           },
           {
             id: 'ab_double_B',
-            label: '⚡【整場限 1 次】雙倍押注 🕵️ 警長（勝 +2 / 敗 -1）',
+            label: `⚡【整場限 1 次】雙倍押注 🕵️ 警長（勝 +${doubleReward} / 敗 -1）`,
             type: 'pick_ab',
             choice: 'B',
             isDouble: true,
             isRare: true,
-            desc: '賭警長是少數派！贏了 +2 勝，輸了倒扣 1 勝！'
+            desc: `賭警長是少數派！贏了 +${doubleReward} 勝，輸了倒扣 1 勝！`
           }
         );
-      }
-
-      if (this.round >= 2 && !p.abPeekUsed) {
-        options.push({
-          id: 'ab_peek',
-          label: '🔎【免費・限 1 次】偷窺一位玩家上回合站開膛手還是警長',
-          type: 'ab_peek',
-          needsTarget: true,
-          isRare: true,
-          desc: '不消耗本回合選擇機會！抓出誰總是喜歡走冷門！'
-        });
       }
 
       p.currentClues = clues;
