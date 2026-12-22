@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🐮 牛牛旅行社的來由 | 聖誕火鍋派對</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700;900&family=Noto+Sans+TC:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: 'Zen Maru Gothic', 'Noto Sans TC', sans-serif;
+      background: radial-gradient(circle at top, #1f2b48 0%, #0f172a 60%, #090d16 100%);
+      color: #F7FAFC;
+      padding: 12px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .top-bar {
+      width: 100%;
+      max-width: 860px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #E2E8F0;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.92rem;
+      transition: transform 0.15s, background 0.15s;
+    }
+    .back-btn:hover { background: rgba(255,255,255,0.18); transform: translateY(-1px); }
+    .mode-btn {
+      cursor: pointer;
+      padding: 9px 16px;
+      border-radius: 999px;
+      background: rgba(246, 224, 94, 0.16);
+      border: 1px solid rgba(246, 224, 94, 0.45);
+      color: #FAF089;
+      font-weight: 700;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    .page-header {
+      text-align: center;
+      max-width: 720px;
+      margin-bottom: 10px;
+    }
+    .page-badge {
+      display: inline-block;
+      padding: 3px 12px;
+      border-radius: 999px;
+      background: rgba(251, 211, 141, 0.18);
+      border: 1px solid rgba(251, 211, 141, 0.45);
+      color: #FBD38D;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .page-title {
+      font-size: clamp(1.3rem, 3.2vw, 1.75rem);
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      text-shadow: 0 4px 18px rgba(0,0,0,0.45);
+    }
+
+    /* 投影片播放模式 */
+    .stage-wrap {
+      width: 100%;
+      max-width: 860px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .slide-stage {
+      width: 100%;
+      min-height: auto;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(12px);
+      padding: 20px 22px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      animation: fadeIn 0.25s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .card-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #90CDF4;
+      background: rgba(66, 153, 225, 0.18);
+      padding: 4px 14px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .card-title {
+      font-size: clamp(1.25rem, 3vw, 1.6rem);
+      font-weight: 900;
+      margin-bottom: 8px;
+      color: #FFF;
+      line-height: 1.3;
+    }
+    .card-text {
+      font-size: clamp(0.95rem, 2vw, 1.06rem);
+      line-height: 1.55;
+      color: #E2E8F0;
+      max-width: 660px;
+      white-space: pre-line;
+    }
+    .photo-slot {
+      width: 100%;
+      max-width: 580px;
+      margin-top: 10px;
+      border-radius: 14px;
+      padding: 8px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px dashed rgba(255, 255, 255, 0.22);
+      color: #A0AEC0;
+      font-size: 0.92rem;
+    }
+    .photo-slot img {
+      width: 100%;
+      max-height: min(42vh, 320px);
+      object-fit: contain;
+      border-radius: 10px;
+      display: block;
+      margin: 0 auto;
+    }
+    .photo-date {
+      margin-top: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #FBD38D;
+      letter-spacing: 0.04em;
+    }
+    .photo-grid {
+      width: 100%;
+      max-width: 640px;
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .photo-grid.cols-3 {
+      max-width: 820px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .photo-grid.cols-3 .photo-grid-item img {
+      height: min(36vh, 270px);
+      object-fit: contain;
+      background: rgba(0, 0, 0, 0.35);
+    }
+    .photo-grid-item {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .photo-grid-item img {
+      width: 100%;
+      height: min(19vh, 145px);
+      object-fit: cover;
+      border-radius: 8px;
+      display: block;
+    }
+    .photo-grid-pending {
+      width: 100%;
+      height: min(19vh, 145px);
+      border-radius: 8px;
+      border: 2px dashed rgba(255,255,255,0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #A0AEC0;
+      font-size: 0.85rem;
+    }
+    .mock-people-shot {
+      margin: 18px auto 0;
+      padding: 22px 28px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04));
+      border: 1px solid rgba(251, 211, 141, 0.45);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .mock-people-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      background: rgba(237, 137, 54, 0.22);
+      border: 1px solid rgba(246, 173, 85, 0.65);
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #FFF;
+    }
+
+    .video-box {
+      width: 100%;
+      max-width: min(680px, 75vh);
+      margin-top: 8px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .yt-ratio {
+      position: relative;
+      width: 100%;
+      padding-top: 56.25%;
+      background: #000;
+    }
+    .yt-ratio.is-shorts {
+      max-width: 360px;
+      margin: 0 auto;
+      padding-top: 177.78%;
+    }
+    .yt-ratio iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+    .video-box video {
+      width: 100%;
+      max-height: 62vh;
+      display: block;
+      background: #000;
+    }
+    .video-missing {
+      padding: 36px 20px;
+      color: #FBD38D;
+      font-size: 0.96rem;
+      line-height: 1.7;
+      background: rgba(0,0,0,0.6);
+    }
+
+    .controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .nav-btn {
+      cursor: pointer;
+      padding: 12px 22px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.1);
+      color: #FFF;
+      font-weight: 800;
+      font-size: 1rem;
+      font-family: inherit;
+      transition: background 0.15s, transform 0.15s;
+    }
+    .nav-btn.primary {
+      background: linear-gradient(135deg, #ED8936, #DD6B20);
+      border-color: transparent;
+    }
+    .nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .nav-btn:not(:disabled):hover { transform: translateY(-1px); }
+
+    .dots-row {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.25);
+      cursor: pointer;
+      border: none;
+      transition: width 0.2s, background 0.2s;
+    }
+    .dot.active {
+      width: 28px;
+      background: #F6AD55;
+    }
+
+    /* 一覽時間軸模式 */
+    .timeline-list {
+      width: 100%;
+      max-width: 860px;
+      display: none;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .timeline-item {
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 28px 22px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* 章節過場動畫框 */
+    .chapter-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(9, 13, 22, 0.68);
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+    .chapter-splash.active {
+      display: flex;
+      animation: splashBgFade 1.25s ease forwards;
+    }
+    .chapter-splash-box {
+      padding: 32px 54px;
+      border-radius: 24px;
+      background: linear-gradient(145deg, rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.98));
+      border: 1px solid rgba(251, 211, 141, 0.55);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(251, 211, 141, 0.15);
+      text-align: center;
+      animation: splashCardPop 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .chapter-splash-tag {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #90CDF4;
+      letter-spacing: 0.18em;
+      margin-bottom: 8px;
+    }
+    .chapter-splash-title {
+      font-size: clamp(2.2rem, 6vw, 3.4rem);
+      font-weight: 900;
+      color: #FAF089;
+      letter-spacing: 0.12em;
+      text-shadow: 0 4px 20px rgba(246, 173, 85, 0.35);
+    }
+    @keyframes splashBgFade {
+      0% { opacity: 0; }
+      18% { opacity: 1; }
+      76% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    @keyframes splashCardPop {
+      0% { opacity: 0; transform: scale(0.88) translateY(12px); }
+      20% { opacity: 1; transform: scale(1) translateY(0); }
+      76% { opacity: 1; transform: scale(1) translateY(0); }
+      100% { opacity: 0; transform: scale(1.06) translateY(-8px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <a href="/" class="back-btn">🏠 返回派對首頁</a>
+    <button type="button" class="mode-btn" id="toggleViewBtn">📜 切換為全篇一覽模式</button>
+  </div>
+
+  <header class="page-header">
+    <div class="page-badge">🐄 牛牛旅行社冬季特企・起源故事</div>
+    <h1 class="page-title">🐮 牛牛旅行社的來由</h1>
+  </header>
+
+  <!-- 入口密碼鎖定區 -->
+  <section id="originLockBox" class="slide-stage" style="max-width:460px; min-height:auto; padding:28px 22px;">
+    <div class="card-emoji" style="font-size:2.6rem;">🔒</div>
+    <h2 class="card-title" style="font-size:1.35rem; margin-bottom:8px;">彩蛋特區已上鎖</h2>
+    <p class="card-text" style="font-size:0.95rem; margin-bottom:16px; opacity:0.85;">請輸入通關密碼後即可觀看牛牛旅行社的故事與影片！</p>
+    <form id="originUnlockForm" style="display:flex; gap:8px; width:100%; max-width:300px; justify-content:center;">
+      <input type="password" id="originPassInput" placeholder="請輸入密碼" required
+        style="flex:1; padding:10px 14px; border-radius:12px; border:1px solid rgba(255,255,255,0.25); background:rgba(0,0,0,0.35); color:#FFF; font-size:1rem; font-family:inherit;">
+      <button type="submit" class="nav-btn primary" style="padding:10px 18px;">🔓 解鎖</button>
+    </form>
+    <p id="originPassErr" style="color:#FEB2B2; font-size:0.88rem; margin-top:10px; display:none;">❌ 密碼錯誤，請再試一次！</p>
+  </section>
+
+  <!-- 投影片模式 -->
+  <section class="stage-wrap" id="slideModeWrap" style="display:none;">
+    <div class="slide-stage" id="slideStage"></div>
+    <div class="controls-row">
+      <button type="button" class="nav-btn" id="prevBtn">⬅️ 上一張</button>
+      <span id="slideCounter" style="font-weight:700; color:#CBD5E0;">1 / 6</span>
+      <button type="button" class="nav-btn primary" id="nextBtn">下一張 ➡️</button>
+    </div>
+    <div class="dots-row" id="dotsRow"></div>
+    <div style="text-align:center; font-size:0.8rem; color:#94A3B8; opacity:0.85;">⌨️ 鍵盤快捷鍵：<strong>←</strong> 上一張 ｜ <strong>→</strong> 或 <strong>空白鍵</strong> 下一張</div>
+  </section>
+
+  <!-- 章節轉場動畫框 -->
+  <div class="chapter-splash" id="chapterSplash">
+    <div class="chapter-splash-box">
+      <div class="chapter-splash-tag" id="splashTag">第一章</div>
+      <div class="chapter-splash-title" id="splashTitle">緣起</div>
+    </div>
+  </div>
+
+  <!-- 全篇一覽模式 -->
+  <section class="timeline-list" id="timelineWrap"></section>
+
+  <script>
+    // ========================================================
+    // 八章故事字卡與影片編排清單
+    // ========================================================
+    const STORY_SLIDES = [
+      {
+        type: 'card',
+        emoji: '🏕️',
+        tag: '第一章',
+        title: '緣起',
+        text: '因為有人突然想露營 大家也義氣相挺\n第一次的露營就這樣成行 牛牛旅行社也就此成立',
+        photoSrc: '/images/origin_ch1.jpg',
+        dateText: '2023.3.4'
+      },
+      {
+        type: 'card',
+        emoji: '🌲',
+        tag: '第二章',
+        title: '傳承',
+        text: '過五個月 馬上就迎來了第二次露營\n自此 暑假露營也成為傳統',
+        photoSrc: '/images/origin_ch2.jpg',
+        dateText: '2023.8.9'
+      },
+      {
+        type: 'card',
+        emoji: '🎉',
+        tag: '第三章',
+        title: '成長',
+        text: '不只露營 我們也嘗試包棟民宿、自由曲線桌遊、生日趴、中職明星賽',
+        photoGrid: [
+          { src: '/images/origin_ch3_1.jpg', caption: '2025.1.5 包棟民宿', pos: 'center 60%' },
+          { src: '/images/origin_ch3_2.jpg', caption: '2025.6.25 自由曲線桌遊', pos: 'center 15%' },
+          { src: '/images/origin_ch3_3.jpg', caption: '生日趴', pos: 'center 20%' },
+          { src: '/images/origin_ch3_4.jpg', caption: '2026.7.19 中職明星賽', pos: 'center 70%' }
+        ]
+      },
+      {
+        type: 'youtube',
+        emoji: '🐮',
+        tag: '第四章',
+        title: '牛牛',
+        url: '', // 影片一 YouTube 連結待補
+        isShorts: false,
+        caption: '（影片一）'
+      },
+      {
+        type: 'card',
+        emoji: '✈️',
+        tag: '第五章',
+        title: '突破',
+        text: '原本行程都規劃在國內 26年也是突破的一年\n牛牛旅行社第一次出國旅遊',
+        photoSrc: '/images/origin_ch5.jpg',
+        dateText: '2026.3.1'
+      },
+      {
+        type: 'youtube',
+        emoji: '🏝️',
+        tag: '第六章',
+        title: '澎湖',
+        url: '', // 影片二 YouTube 連結待補
+        isShorts: false,
+        caption: '（影片二）'
+      },
+      {
+        type: 'card',
+        emoji: '⛺',
+        tag: '第七章',
+        title: '延續',
+        text: '不管去哪裡 暑假一起露營的約定始終都在\n2024、2025 與 2026 的夏天 我們依然在山林裡相聚',
+        photoGrid: [
+          { src: '/images/origin_ch7_2024.jpg', caption: '2024 暑假露營', pos: 'center 25%' },
+          { src: '/images/origin_ch7_2025.jpg', caption: '2025 暑假露營', pos: 'center 25%' },
+          { src: '/images/origin_ch7_2026.jpg', caption: '2026 暑假露營', pos: 'center 28%' }
+        ],
+        subNote: '（為甚麼有人每次都在左下角 好扯喔）'
+      },
+      {
+        type: 'card',
+        emoji: '🎄',
+        tag: '第八章',
+        title: '壯大',
+        text: '這次的聖誕趴踢總共有 14 人',
+        customHtml: `
+          <div class="mock-people-shot">
+            <div style="font-size:0.8rem; color:#CBD5E0; letter-spacing:0.05em;">🎄 牛牛旅行社冬季特企・網頁報名統計</div>
+            <div class="mock-people-pill">
+              <span>🔥</span>
+              <span>已報名：<strong style="color:#FAF089; font-size:1.45rem;">14</strong> 人</span>
+            </div>
+          </div>
+        `,
+        dateText: '2026.12.26'
+      },
+      {
+        type: 'youtube',
+        emoji: '🎞️',
+        tag: '第九章',
+        title: '記憶',
+        url: '', // 影片三 YouTube 連結待補
+        isShorts: false,
+        caption: '（影片三）'
+      }
+    ];
+
+    let currentIndex = 0;
+    let isTimelineMode = false;
+
+    const stageEl = document.getElementById('slideStage');
+    const counterEl = document.getElementById('slideCounter');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const dotsRow = document.getElementById('dotsRow');
+    const slideWrap = document.getElementById('slideModeWrap');
+    const timelineWrap = document.getElementById('timelineWrap');
+    const toggleViewBtn = document.getElementById('toggleViewBtn');
+    const splashEl = document.getElementById('chapterSplash');
+    const splashTagEl = document.getElementById('splashTag');
+    const splashTitleEl = document.getElementById('splashTitle');
+    let splashTimer = null;
+
+    function playChapterSplash(item) {
+      if (!splashEl) return;
+      if (splashTimer) clearTimeout(splashTimer);
+      splashTagEl.textContent = item.tag || '';
+      splashTitleEl.textContent = item.title || '';
+      splashEl.classList.remove('active');
+      void splashEl.offsetWidth; // 強制重繪以重新觸發動畫
+      splashEl.classList.add('active');
+      splashTimer = setTimeout(() => {
+        splashEl.classList.remove('active');
+      }, 1250);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function parseYouTubeId(input) {
+      const s = String(input || '').trim();
+      if (!s) return '';
+      if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+      const m = s.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : '';
+    }
+
+    function buildSlideHtml(item) {
+      if (item.type === 'youtube') {
+        const vid = parseYouTubeId(item.url || item.videoId);
+        return `
+          <div class="card-tag">${escapeHtml(item.tag)}</div>
+          <h2 class="card-title">${escapeHtml(item.title)}</h2>
+          <div class="video-box" style="${item.isShorts ? 'max-width:360px;' : ''}">
+            ${vid ? `
+              <div class="yt-ratio ${item.isShorts ? 'is-shorts' : ''}">
+                <iframe src="https://www.youtube.com/embed/${escapeHtml(vid)}?rel=0" title="${escapeHtml(item.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+              </div>
+            ` : `
+              <div class="video-missing">
+                🎬 尚未設定 YouTube 影片連結（${escapeHtml(item.tag)}）<br>
+                上傳至 YouTube 後，將網址（可設「不公開」）提供給我即可馬上嵌入！
+              </div>
+            `}
+          </div>
+          ${item.caption ? `<p class="card-text" style="margin-top:12px; font-size:0.95rem; opacity:0.85;">${escapeHtml(item.caption)}</p>` : ''}
+        `;
+      }
+      if (item.type === 'video') {
+        return `
+          <div class="card-tag">${escapeHtml(item.tag)}</div>
+          <h2 class="card-title">${escapeHtml(item.emoji)} ${escapeHtml(item.title)}</h2>
+          <div class="video-box">
+            <video controls playsinline preload="metadata" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+              <source src="${escapeHtml(item.src)}" type="video/mp4">
+            </video>
+            <div class="video-missing" style="display:none;">
+              🎬 找不到影片檔案 <code>${escapeHtml(item.src)}</code><br>
+              請將影片放入 <code>public${escapeHtml(item.src)}</code> 後重新整理即可播放！
+            </div>
+          </div>
+          ${item.caption ? `<p class="card-text" style="margin-top:12px; font-size:0.95rem; opacity:0.85;">${escapeHtml(item.caption)}</p>` : ''}
+        `;
+      }
+      return `
+        <div class="card-tag">${escapeHtml(item.tag)}</div>
+        <h2 class="card-title">${escapeHtml(item.title)}</h2>
+        <p class="card-text">${escapeHtml(item.text)}</p>
+        ${item.photoSrc ? `<div class="photo-slot" style="padding:10px;"><img src="${escapeHtml(item.photoSrc)}" alt="${escapeHtml(item.title)}"></div>` : ''}
+        ${item.photoPending ? `<div class="photo-slot">${escapeHtml(item.photoLabel || '📷 照片待補')}</div>` : ''}
+        ${item.photoGrid ? `
+          <div class="photo-grid ${item.photoGrid.length === 3 ? 'cols-3' : ''}">
+            ${item.photoGrid.map(g => `
+              <div class="photo-grid-item">
+                ${g.src ? `<img src="${escapeHtml(g.src)}" alt="${escapeHtml(g.caption)}" style="object-position:${escapeHtml(g.pos || 'center 25%')};">` : `<div class="photo-grid-pending">📷 照片待補</div>`}
+                <div class="photo-date" style="font-size:0.86rem;">📅 ${escapeHtml(g.caption)}</div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+        ${item.customHtml ? item.customHtml : ''}
+        ${item.subNote ? `<div style="margin-top:8px; font-size:0.84rem; color:#A0AEC0; opacity:0.88;">${escapeHtml(item.subNote)}</div>` : ''}
+        ${item.dateText ? `<div class="photo-date">📅 ${escapeHtml(item.dateText)}</div>` : ''}
+      `;
+    }
+
+    function renderSlide() {
+      const item = STORY_SLIDES[currentIndex];
+      playChapterSplash(item);
+      stageEl.innerHTML = buildSlideHtml(item);
+      counterEl.textContent = `${currentIndex + 1} / ${STORY_SLIDES.length}`;
+      prevBtn.disabled = currentIndex === 0;
+      nextBtn.disabled = currentIndex === STORY_SLIDES.length - 1;
+
+      dotsRow.innerHTML = STORY_SLIDES.map((_, i) => `
+        <button type="button" class="dot ${i === currentIndex ? 'active' : ''}" aria-label="第 ${i + 1} 張"></button>
+      `).join('');
+      dotsRow.querySelectorAll('.dot').forEach((d, i) => {
+        d.addEventListener('click', () => {
+          currentIndex = i;
+          renderSlide();
+        });
+      });
+    }
+
+    function renderTimeline() {
+      timelineWrap.innerHTML = STORY_SLIDES.map(item => `
+        <div class="timeline-item">${buildSlideHtml(item)}</div>
+      `).join('');
+    }
+
+    prevBtn.addEventListener('click', () => {
+      if (currentIndex > 0) {
+        currentIndex--;
+        renderSlide();
+      }
+    });
+    nextBtn.addEventListener('click', () => {
+      if (currentIndex < STORY_SLIDES.length - 1) {
+        currentIndex++;
+        renderSlide();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (isTimelineMode || lockBox.style.display !== 'none') return;
+      if (e.key === 'ArrowLeft' && currentIndex > 0) {
+        currentIndex--;
+        renderSlide();
+      } else if ((e.key === 'ArrowRight' || e.code === 'Space') && currentIndex < STORY_SLIDES.length - 1) {
+        if (e.code === 'Space') e.preventDefault();
+        currentIndex++;
+        renderSlide();
+      }
+    });
+
+    toggleViewBtn.addEventListener('click', () => {
+      isTimelineMode = !isTimelineMode;
+      slideWrap.style.display = isTimelineMode ? 'none' : 'flex';
+      timelineWrap.style.display = isTimelineMode ? 'flex' : 'none';
+      toggleViewBtn.textContent = isTimelineMode ? '🎬 切換為投影片播放模式' : '📜 切換為全篇一覽模式';
+      if (isTimelineMode) renderTimeline();
+    });
+
+    const lockBox = document.getElementById('originLockBox');
+    const unlockForm = document.getElementById('originUnlockForm');
+    const passInput = document.getElementById('originPassInput');
+    const passErr = document.getElementById('originPassErr');
+
+    function unlockOriginPage() {
+      sessionStorage.setItem('origin_unlocked', '1');
+      lockBox.style.display = 'none';
+      slideWrap.style.display = isTimelineMode ? 'none' : 'flex';
+      timelineWrap.style.display = isTimelineMode ? 'flex' : 'none';
+      toggleViewBtn.style.display = 'inline-block';
+      renderSlide();
+    }
+
+    toggleViewBtn.style.display = 'none';
+    if (sessionStorage.getItem('origin_unlocked') === '1') {
+      unlockOriginPage();
+    }
+
+    unlockForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (passInput.value.trim() === '1') {
+        passErr.style.display = 'none';
+        unlockOriginPage();
+      } else {
+        passErr.style.display = 'block';
+        passInput.value = '';
+        passInput.focus();
+      }
+    });
+  </script>
+</body>
+</html>
