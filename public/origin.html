@@ -401,7 +401,7 @@
   <section id="originLockBox" class="slide-stage" style="max-width:460px; min-height:auto; padding:28px 22px;">
     <div class="card-emoji" style="font-size:2.6rem;">🔒</div>
     <h2 class="card-title" style="font-size:1.35rem; margin-bottom:8px;">彩蛋特區已上鎖</h2>
-    <p class="card-text" style="font-size:0.95rem; margin-bottom:16px; opacity:0.85;">請輸入通關密碼後即可觀看牛牛旅行社的故事與影片！</p>
+    <p class="card-text" style="font-size:0.95rem; margin-bottom:16px; opacity:0.85;">請輸入通關密碼後即可觀看牛牛旅行社的故事與影片！<br><small style="color:#FBD38D;">⏰ 將於 2026/12/26 14:00 起自動公開免密碼觀看</small></p>
     <form id="originUnlockForm" style="display:flex; gap:8px; width:100%; max-width:300px; justify-content:center;">
       <input type="password" id="originPassInput" placeholder="請輸入密碼" required
         style="flex:1; padding:10px 14px; border-radius:12px; border:1px solid rgba(255,255,255,0.25); background:rgba(0,0,0,0.35); color:#FFF; font-size:1rem; font-family:inherit;">
@@ -474,9 +474,9 @@
         emoji: '🐮',
         tag: '第四章',
         title: '牛牛',
-        url: '', // 影片一 YouTube 連結待補
+        url: 'https://youtu.be/UQwUF_qoWxM',
         isShorts: false,
-        caption: '（影片一）'
+        caption: ''
       },
       {
         type: 'card',
@@ -492,9 +492,9 @@
         emoji: '🏝️',
         tag: '第六章',
         title: '澎湖',
-        url: '', // 影片二 YouTube 連結待補
+        url: 'https://youtu.be/KYpZ5VdEFus',
         isShorts: false,
-        caption: '（影片二）'
+        caption: ''
       },
       {
         type: 'card',
@@ -531,9 +531,9 @@
         emoji: '🎞️',
         tag: '第九章',
         title: '記憶',
-        url: '', // 影片三 YouTube 連結待補
+        url: 'https://youtu.be/JSJ2kVX_wtY',
         isShorts: false,
-        caption: '（影片三）'
+        caption: ''
       }
     ];
 
@@ -713,8 +713,9 @@
       renderSlide();
     }
 
+    const AUTO_UNLOCK_AT = new Date('2026-12-26T14:00:00+08:00').getTime();
     toggleViewBtn.style.display = 'none';
-    if (sessionStorage.getItem('origin_unlocked') === '1') {
+    if (Date.now() >= AUTO_UNLOCK_AT || sessionStorage.getItem('origin_unlocked') === '1') {
       unlockOriginPage();
     }
 
