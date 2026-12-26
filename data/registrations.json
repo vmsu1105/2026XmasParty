@@ -142,5 +142,17 @@
     "comment": "",
     "updatedAt": "2026/12/7 17:35:42",
     "createdAt": "2026/12/7 17:35:42"
+  },
+  {
+    "id": "reg-1798269150758",
+    "name": "Daniel",
+    "count": 1,
+    "arrivalTime": "14:00",
+    "soup": "",
+    "ingredients": "",
+    "dislikes": "",
+    "comment": "",
+    "updatedAt": "2026/12/26 15:12:30",
+    "createdAt": "2026/12/26 15:12:30"
   }
 ]
